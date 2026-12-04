@@ -513,11 +513,15 @@ export class UsersService {
 
   async updateUser(id: number, data: UserUpdateInternalDto) {
     try {
-      return await editPersonalData(this.prisma, id, async (tx) =>
-        tx.users.update({
-          where: { id: id },
-          data: await toUserUpdate(tx, data),
-        }),
+      return await editPersonalData(
+        this.prisma,
+        id,
+        async (tx) =>
+          tx.users.update({
+            where: { id: id },
+            data: await toUserUpdate(tx, data),
+          }),
+        data.orgId,
       );
     } catch (err) {
       if (err instanceof HttpException) {
