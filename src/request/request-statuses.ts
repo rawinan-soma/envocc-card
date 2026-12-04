@@ -9,6 +9,9 @@ interface RequestStatusRule {
   // An admin may end a request of types 2–11 here with a Reject request.
   adminRejects?: true;
   revertFrom?: readonly [number, number];
+  // The status update reaches it only from this status. Any other move here
+  // is a Reject request, with its own checks.
+  updateOnlyFrom?: number;
 }
 
 export const REQUEST_STATUSES: Readonly<Record<number, RequestStatusRule>> = {
@@ -38,7 +41,7 @@ export const REQUEST_STATUSES: Readonly<Record<number, RequestStatusRule>> = {
   13: {},
   14: {},
   15: { revertFrom: [16, 16] },
-  16: {},
+  16: { updateOnlyFrom: 15 },
 };
 
 export const CARD_CANCELLED = 16;
@@ -54,6 +57,9 @@ export const USER_SENDS_DOCUMENTS_STATUSES = Object.entries(
 export const ADMIN_REJECTS_STATUSES = Object.entries(REQUEST_STATUSES).flatMap(
   ([status, rule]) => (rule.adminRejects ? [Number(status)] : []),
 );
+
+const orList = (items: readonly number[]) =>
+  `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
 
 export const canReplacePhoto = (status: number) =>
   USER_SENDS_DOCUMENTS_STATUSES.includes(status);
@@ -74,6 +80,9 @@ export const adminUpdateRefusal = (from: number, to: number) => {
   if (to === from) {
     return `user's already in this status`;
   }
+  if (rule.updateOnlyFrom !== undefined && from !== rule.updateOnlyFrom) {
+    return `moving to ${to} is allowed only from ${rule.updateOnlyFrom}: a request for a new card at request status ${orList(ADMIN_REJECTS_STATUSES)} can be ended with POST admins/users/:userId/requests/reject`;
+  }
   if (rule.revertFrom && to < from) {
     return `moving back to ${to} is a revert: use POST admins/users/:userId/requests/revert`;
   }
@@ -83,8 +92,7 @@ export const adminUpdateRefusal = (from: number, to: number) => {
 // Why a Reject request (see CONTEXT.md) is refused, or undefined when allowed.
 export const rejectRefusal = (status: number, requestType: number) => {
   if (!ADMIN_REJECTS_STATUSES.includes(status)) {
-    const allowed = ADMIN_REJECTS_STATUSES;
-    return `a request can be rejected only at request status ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`;
+    return `a request can be rejected only at request status ${orList(ADMIN_REJECTS_STATUSES)}`;
   }
   if (!isNewCardRequest(requestType)) {
     return 'only a request for a new card (Request Types 2–11) can be rejected';

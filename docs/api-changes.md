@@ -18,6 +18,7 @@ Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
   6. [The admin document upload moved to `POST admins/users/:userId/files`](#6-the-admin-document-upload-moved-to-post-adminsusersuseridfiles)
   7. [Request Statuses 2, 3 and 5 are retired](#7-request-statuses-2-3-and-5-are-retired)
   8. [Admin file routes are limited to the admin's organization](#8-admin-file-routes-are-limited-to-the-admins-organization)
+  9. [The status update moves a user to 16 only from 15](#9-the-status-update-moves-a-user-to-16-only-from-15)
 - [New endpoints](#new-endpoints)
   - [`POST admins/users/:userId/requests/revert`](#post-adminsusersuseridrequestsrevert)
   - [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject)
@@ -212,6 +213,19 @@ Issue #48. The Request Status steps were redrawn: the user sends their documents
 ```json
 403 Forbidden
 { "message": "user is outside your organization", "error": "Forbidden", "statusCode": 403 }
+```
+
+### 9. The status update moves a user to 16 only from 15
+
+Issue #65. `POST admins/users/requests/update` with a `next_status` of **16** is accepted only when the user is at **15**, which cancels their card as before. From any other status it answers 400 and changes nothing. A request for a new card (types 2–11) at request status 1, 4 or 6 can be ended early with [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject), which has its own level, organization, status and type checks. At other statuses, and for a first-card request, that route refuses too. Before, the status update moved a user to 16 from any lower status.
+
+```json
+400 Bad Request
+{
+  "message": "moving to 16 is allowed only from 15: a request for a new card at request status 1, 4 or 6 can be ended with POST admins/users/:userId/requests/reject",
+  "error": "Bad Request",
+  "statusCode": 400
+}
 ```
 
 ## New endpoints
