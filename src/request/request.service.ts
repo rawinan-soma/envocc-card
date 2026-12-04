@@ -3,6 +3,7 @@ import {
   Logger,
   BadRequestException,
   ForbiddenException,
+  HttpException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,10 +13,15 @@ import { PrismaService } from 'prisma/prisma.service';
 import { StatusCreateDto } from './dto/status-create.dto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { RevertStatusDto } from './dto/revert-status.dto';
+import { RejectRequestDto } from './dto/reject-request.dto';
 import { FilesService } from 'src/files/files.service';
 import { assertUserInOrg } from 'src/organizations/user-org-scope';
 import { addStatusEntry, latestStatusEntry, lockUser } from './status-history';
-import { adminUpdateRefusal, isRevert } from './request-statuses';
+import {
+  adminUpdateRefusal,
+  isRevert,
+  rejectRefusal,
+} from './request-statuses';
 import { FIRST_CARD } from './request-types';
 import { issueCard, latestCard } from 'src/members/cards';
 
@@ -25,6 +31,13 @@ const REVERT_TO_0_FILES = [
   'expfile',
   'reqFile',
   'policeReport',
+] as const;
+
+const REVERT_LEVELS = [OrgLevel.DEPARTMENT, OrgLevel.MINISTRY] as const;
+const REJECT_LEVELS = [
+  OrgLevel.UNIT,
+  OrgLevel.DEPARTMENT,
+  OrgLevel.MINISTRY,
 ] as const;
 
 @Injectable()
@@ -108,7 +121,13 @@ export class RequestService {
       const { entry, filesToDelete } = await this.prisma.$transaction(
         async (tx) => {
           await lockUser(tx, userId);
-          await this.checkCanRevert(tx, adminId, userId);
+          await this.checkAdminScope(
+            tx,
+            adminId,
+            userId,
+            REVERT_LEVELS,
+            'only DEPARTMENT or MINISTRY admins can revert',
+          );
 
           const current = await latestStatusEntry(tx, userId);
 
@@ -206,26 +225,76 @@ export class RequestService {
     }
   }
 
-  // Only DEPARTMENT and MINISTRY admins may Revert, and only users in their
-  // own organization or one below it.
-  private async checkCanRevert(
+  // A Reject request (see CONTEXT.md and
+  // docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md):
+  // the user goes to 16 and starts again. No files and no members row change.
+  async rejectRequest(
+    userId: number,
+    reject: RejectRequestDto,
+    adminId: number,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await lockUser(tx, userId);
+        await this.checkAdminScope(
+          tx,
+          adminId,
+          userId,
+          REJECT_LEVELS,
+          'only UNIT, DEPARTMENT or MINISTRY admins can reject a request',
+        );
+
+        const current = await latestStatusEntry(tx, userId);
+        if (current?.request_status !== reject.current_status) {
+          throw new BadRequestException(`user's status mismatched`);
+        }
+
+        const refusal = rejectRefusal(
+          current.request_status,
+          current.request_type,
+        );
+        if (refusal) {
+          throw new BadRequestException(refusal);
+        }
+
+        const { entry } = await addStatusEntry(tx, {
+          userId,
+          status: 16,
+          requestType: current.request_type,
+          approver: adminId,
+          description: reject.description,
+          from: current.request_status,
+        });
+        return entry;
+      });
+    } catch (err: any) {
+      this.logger.error(err);
+      if (err instanceof HttpException) {
+        throw err;
+      } else if (err instanceof PrismaClientKnownRequestError) {
+        throw new BadRequestException('bad request by user');
+      } else {
+        throw new InternalServerErrorException('something went wrong');
+      }
+    }
+  }
+
+  // The admin's organization must be at one of `levels` and hold the user,
+  // directly or below it.
+  private async checkAdminScope(
     tx: Prisma.TransactionClient,
     adminId: number,
     userId: number,
+    levels: readonly OrgLevel[],
+    refusal: string,
   ) {
     const admin = await tx.admins.findUnique({
       where: { id: adminId },
       select: { organization: { select: { id: true, level: true } } },
     });
 
-    const level = admin?.organization.level;
-    if (
-      !admin ||
-      (level !== OrgLevel.DEPARTMENT && level !== OrgLevel.MINISTRY)
-    ) {
-      throw new ForbiddenException(
-        'only DEPARTMENT or MINISTRY admins can revert',
-      );
+    if (!admin || !levels.includes(admin.organization.level)) {
+      throw new ForbiddenException(refusal);
     }
 
     await assertUserInOrg(tx, admin.organization.id, userId);
