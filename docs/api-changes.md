@@ -749,6 +749,17 @@ At any other status, or with no status history, these answer `403` and change no
 
 `PATCH users/me` takes the organization as `orgId`, the field registering uses, and saves it as the user's organization. An `orgId` that is not an organization answers `400 organization not found`. Before, sending `orgId` answered 500, so the organization could not be changed. A `password` sent is ignored: the password changes only by a password reset (`POST auth/reset-password`). Before, it was saved as sent, unhashed.
 
+During a request for a new card (Request Types 2–11), the organization is fixed at status 1 and 6 (issue #62). A `PATCH users/me` whose `orgId` differs from the user's current organization answers `403` and saves nothing from that request, not even the other fields sent with it. An `orgId` equal to the current organization counts as no change and the edit is saved. Edits without `orgId` are saved as before. A first-card request (type 1) can still change the organization at 0, 1 and 6.
+
+```json
+403 Forbidden
+{
+  "message": "the organization cannot be changed during a request for a new card",
+  "error": "Forbidden",
+  "statusCode": 403
+}
+```
+
 Once a card is issued (15) or cancelled (16), the user changes their details by starting a request for a new card with [`POST users/me/card`](#starting-a-request-for-a-new-card-post-usersmecard), which saves the details in its body.
 
 Reading stays open at every status: `GET users/me`, `GET users/me/experiences`, `GET users/me/requests/form` and `GET users/me/requests/exp`.

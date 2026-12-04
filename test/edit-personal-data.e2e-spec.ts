@@ -165,6 +165,57 @@ describe('Edit personal data (PATCH users/me and users/me/experiences)', () => {
     });
   });
 
+  describe.each([2, 11])(
+    'during a request for a new card of type %i',
+    (requestType) => {
+      const ORG_FIXED =
+        'the organization cannot be changed during a request for a new card';
+
+      describe.each([1, 6])('at request status %i', (status) => {
+        const newCardUser = () =>
+          world.createUser({ history: [0, 1, 15, status], requestType });
+
+        it('refuses an organization change with 403 and saves nothing', async () => {
+          const user = await newCardUser();
+          const before = await userOf(user);
+
+          const res = await world
+            .asUser(user)
+            .patch('/users/me')
+            .send({ orgId: ORG.OTHER_DEPARTMENT, fname_en: 'Changed' });
+
+          expect(res.status).toBe(403);
+          expect(res.body).toMatchObject({ message: ORG_FIXED });
+          expect(await userOf(user)).toEqual(before);
+        });
+
+        it('saves an edit that sends the organization the user already has', async () => {
+          const user = await newCardUser();
+
+          const res = await world
+            .asUser(user)
+            .patch('/users/me')
+            .send({ orgId: ORG.UNIT, fname_en: 'Changed' });
+
+          expect(res.status).toBe(200);
+          expect(await userOf(user)).toMatchObject({
+            organizationId: ORG.UNIT,
+            fname_en: 'Changed',
+          });
+        });
+
+        it('saves an edit without an organization', async () => {
+          const user = await newCardUser();
+
+          const res = await updateMe(user);
+
+          expect(res.status).toBe(200);
+          expect(await fnameOf(user)).toBe('Changed');
+        });
+      });
+    },
+  );
+
   it.each(ALL_STATUSES)(
     'keeps the read routes open at request status %i',
     async (status) => {
