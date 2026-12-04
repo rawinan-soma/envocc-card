@@ -3,6 +3,7 @@ import {
   CardRequestWorld,
   createCardRequestWorld,
 } from './support/card-request-world';
+import { REQUEST_STATUSES } from 'src/request/request-statuses';
 
 describe('Status updates outside Revert', () => {
   let world: CardRequestWorld;
@@ -70,7 +71,11 @@ describe('Status updates outside Revert', () => {
       },
     );
 
-    it.each([0, 1, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14])(
+    const notCardIssued = Object.keys(REQUEST_STATUSES)
+      .map(Number)
+      .filter((s) => s < 15);
+
+    it.each(notCardIssued)(
       'rejects %i → 16 with 400 pointing to the Reject request route',
       async (from) => {
         const history = [...historyEndingAt(from), from];
@@ -81,7 +86,7 @@ describe('Status updates outside Revert', () => {
         expect(res.status).toBe(400);
         expect(res.body).toMatchObject({
           message:
-            'only a card at 15 can be moved to 16 here: to end a request early use POST admins/users/:userId/requests/reject',
+            'moving to 16 is allowed only from 15: a request for a new card at request status 1, 4 or 6 can be ended with POST admins/users/:userId/requests/reject',
         });
         expect(await world.historyOf(user)).toEqual(history);
       },

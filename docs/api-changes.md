@@ -217,12 +217,12 @@ Issue #48. The Request Status steps were redrawn: the user sends their documents
 
 ### 9. The status update moves a user to 16 only from 15
 
-Issue #65. `POST admins/users/requests/update` with a `next_status` of **16** is accepted only when the user is at **15**, which cancels their card as before. From any other status it answers 400 and changes nothing. To end a request for a new card early, use [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject), with its own level, organization, status and type checks. Before, the status update moved a user to 16 from any lower status.
+Issue #65. `POST admins/users/requests/update` with a `next_status` of **16** is accepted only when the user is at **15**, which cancels their card as before. From any other status it answers 400 and changes nothing. A request for a new card (types 2–11) at request status 1, 4 or 6 can be ended early with [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject), which has its own level, organization, status and type checks. At other statuses, and for a first-card request, that route refuses too. Before, the status update moved a user to 16 from any lower status.
 
 ```json
 400 Bad Request
 {
-  "message": "only a card at 15 can be moved to 16 here: to end a request early use POST admins/users/:userId/requests/reject",
+  "message": "moving to 16 is allowed only from 15: a request for a new card at request status 1, 4 or 6 can be ended with POST admins/users/:userId/requests/reject",
   "error": "Bad Request",
   "statusCode": 400
 }
