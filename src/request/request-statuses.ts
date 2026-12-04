@@ -89,6 +89,22 @@ export const adminUpdateRefusal = (from: number, to: number) => {
   return undefined;
 };
 
+// Why a Revert out of `from` is refused, given the status before it, or
+// undefined when allowed. A status the update reaches from only one status
+// (16 from 15) was reached another way, by a Reject request, when the entry
+// before it is anything else; its Old card is gone: see
+// docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md
+export const revertOutOfRefusal = (
+  from: number,
+  previous: number | undefined,
+) => {
+  const reachedBy = REQUEST_STATUSES[from]?.updateOnlyFrom;
+  if (reachedBy === undefined || previous === reachedBy) {
+    return undefined;
+  }
+  return `only a card cancelled from ${reachedBy} can be reverted to ${reachedBy}: this user reached ${from} another way, such as a Reject request, so they start a new request instead`;
+};
+
 // Why a Reject request (see CONTEXT.md) is refused, or undefined when allowed.
 export const rejectRefusal = (status: number, requestType: number) => {
   if (!ADMIN_REJECTS_STATUSES.includes(status)) {

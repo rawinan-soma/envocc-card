@@ -213,8 +213,7 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
 
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({
-        message:
-          "the user's request status has changed since you loaded it: reload and try again",
+        message: "user's status mismatched",
       });
       expect(await world.historyOf(user)).toEqual(before);
     });

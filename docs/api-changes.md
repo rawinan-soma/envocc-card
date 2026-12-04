@@ -352,7 +352,7 @@ Content-Type: application/json
 
 | Status | `message` | When |
 |---|---|---|
-| 400 | `the user's request status has changed since you loaded it: reload and try again` | `current_status` isn't the user's latest status, for example if another admin moved the user first. |
+| 400 | `user's status mismatched` | `current_status` isn't the user's latest status, for example if another admin moved the user first. |
 | 400 | `a request can be rejected only at request status 1, 4 or 6` | The user is at any other status. |
 | 400 | `only a request for a new card (Request Types 2–11) can be rejected` | The user's request is a first-card request (Request Type 1). Use a Revert instead. |
 | 400 | an array of validation messages | The body is invalid, for example `current_status` is missing. |

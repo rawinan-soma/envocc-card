@@ -16,7 +16,11 @@ import {
   latestStatusEntry,
   lockUser,
 } from 'src/request/status-history';
-import { editPersonalData, toUserUpdate } from './edit-personal-data';
+import {
+  editPersonalData,
+  movesOrganization,
+  toUserUpdate,
+} from './edit-personal-data';
 import { expYears } from 'src/experiences/exp-years';
 import { REQUEST_TYPES, USER_STARTED_TYPES } from 'src/request/request-types';
 import { FilesService } from 'src/files/files.service';
@@ -680,12 +684,8 @@ export class UsersService {
         }
 
         if (type.changesOrganization) {
-          const { organizationId } = await tx.users.findUniqueOrThrow({
-            where: { id: userId },
-            select: { organizationId: true },
-          });
           const orgId = data.user?.orgId;
-          if (orgId == null || orgId === organizationId) {
+          if (orgId == null || !(await movesOrganization(tx, userId, orgId))) {
             throw new BadRequestException(
               'a change of organization needs an organization other than your current one',
             );

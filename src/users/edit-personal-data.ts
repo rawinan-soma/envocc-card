@@ -29,19 +29,31 @@ export const editPersonalData = <T>(
         'personal data can be edited only at request status 0, 1 or 6',
       );
     }
-    if (orgId !== undefined && isNewCardRequest(current.request_type)) {
-      const { organizationId } = await tx.users.findUniqueOrThrow({
-        where: { id: userId },
-        select: { organizationId: true },
-      });
-      if (orgId !== organizationId) {
-        throw new ForbiddenException(
-          'the organization cannot be changed during a request for a new card',
-        );
-      }
+    if (
+      orgId !== undefined &&
+      isNewCardRequest(current.request_type) &&
+      (await movesOrganization(tx, userId, orgId))
+    ) {
+      throw new ForbiddenException(
+        'the organization cannot be changed during a request for a new card',
+      );
     }
     return write(tx);
   });
+
+// Whether saving orgId would put the user in another organization. null
+// counts as a move: it would leave the user with none.
+export const movesOrganization = async (
+  tx: Prisma.TransactionClient,
+  userId: number,
+  orgId: number | null,
+) => {
+  const { organizationId } = await tx.users.findUniqueOrThrow({
+    where: { id: userId },
+    select: { organizationId: true },
+  });
+  return orgId !== organizationId;
+};
 
 export const toUserUpdate = async (
   tx: Prisma.TransactionClient,

@@ -26,6 +26,7 @@ import {
   isRevert,
   CARD_CANCELLED,
   rejectRefusal,
+  revertOutOfRefusal,
 } from './request-statuses';
 import { FIRST_CARD } from './request-types';
 import { issueCard, latestCard } from 'src/members/cards';
@@ -53,8 +54,8 @@ const REJECT_POLICY: AdminScopePolicy = {
   refusal: 'only UNIT, DEPARTMENT or MINISTRY admins can reject a request',
 };
 
-// Revert and Reject request answer their own HTTP errors as they are and any
-// database or unexpected error with a generic one.
+// Status update, Revert and Reject request answer their own HTTP errors as
+// they are and any database or unexpected error with a generic one.
 const adminActionError = (err: unknown) => {
   if (err instanceof HttpException) {
     return err;
@@ -112,15 +113,9 @@ export class RequestService {
         });
         return entry;
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(err);
-      if (err instanceof BadRequestException) {
-        throw err;
-      } else if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else {
-        throw new InternalServerErrorException('somethong went wrong');
-      }
+      throw adminActionError(err);
     }
   }
 
@@ -171,16 +166,13 @@ export class RequestService {
             );
           }
 
-          // A 16 not reached from 15 came from a Reject request, and its Old
-          // card is gone: see
-          // docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md
-          if (revert.target_status === 15) {
-            const previous = await previousStatusEntry(tx, userId);
-            if (previous?.request_status !== 15) {
-              throw new BadRequestException(
-                'only a card cancelled from 15 can be reverted to 15: this user reached 16 another way, such as a Reject request, so they start a new request instead',
-              );
-            }
+          const previous = await previousStatusEntry(tx, userId);
+          const reachedAnotherWay = revertOutOfRefusal(
+            current.request_status,
+            previous?.request_status,
+          );
+          if (reachedAnotherWay) {
+            throw new BadRequestException(reachedAnotherWay);
           }
 
           const filesToDelete: string[] = [];
@@ -261,9 +253,7 @@ export class RequestService {
 
         const current = await latestStatusEntry(tx, userId);
         if (current?.request_status !== reject.current_status) {
-          throw new BadRequestException(
-            "the user's request status has changed since you loaded it: reload and try again",
-          );
+          throw new BadRequestException(`user's status mismatched`);
         }
 
         const refusal = rejectRefusal(
