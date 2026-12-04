@@ -10,6 +10,9 @@ import {
 const ISSUED = [0, 1, 4, 7, 8, 9, 15];
 const REFUSED = 'a new card can be requested only at request status 15 or 16';
 const BAD_TYPE = 'requestType must be one of 2, 3, 4, 5, 6, 7, 8, 9, 10, 11';
+const SAME_ORG =
+  'a change of organization needs an organization other than your current one';
+const MOVE = { user: { orgId: ORG.OTHER_DEPARTMENT } };
 
 const DETAILS = {
   user: { fname_th: 'ชื่อใหม่' },
@@ -126,6 +129,40 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
       });
     },
   );
+
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10])(
+    'lets a request of type %i move the user to another organization when it starts',
+    async (requestType) => {
+      const user = await world.createUser({ history: ISSUED });
+
+      const res = await startRequest(user, requestType, MOVE);
+
+      expect(res.status).toBe(201);
+      expect(await world.historyOf(user)).toEqual([...ISSUED, 1]);
+      expect(
+        (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
+          .organizationId,
+      ).toBe(ORG.OTHER_DEPARTMENT);
+    },
+  );
+
+  it('still refuses a type 2 request with a new organization before the 30 days, changing nothing', async () => {
+    const user = await world.createUser({ history: ISSUED });
+    await world.giveMember(user, {
+      qrcode: '10001000',
+      end_date: new Date('2031-01-31'),
+    });
+    world.setToday('2030-12-31');
+
+    const res = await startRequest(user, 2, MOVE);
+
+    expect(res.status).toBe(403);
+    expect(await world.historyOf(user)).toEqual(ISSUED);
+    expect(
+      (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
+        .organizationId,
+    ).toBe(ORG.UNIT);
+  });
 
   it('works out the years of each experience sent along', async () => {
     const user = await world.createUser({ history: ISSUED });
@@ -295,56 +332,102 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         orderBy: { member_id: 'asc' },
       });
 
-    it('refuses to start from 15 with 403, saving nothing', async () => {
-      const user = await world.createUser({ history: ISSUED });
-      const before = await detailsOf(user);
+    const organizationOf = async (userId: number) =>
+      (await world.prisma.users.findUniqueOrThrow({ where: { id: userId } }))
+        .organizationId;
 
-      const res = await startRequest(user, 11);
+    it.each([
+      [15, ISSUED],
+      [16, [...ISSUED, 16]],
+    ])(
+      'starts from %i at status 1 with a new organization',
+      async (_, history) => {
+        const user = await world.createUser({ history });
 
-      expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({
-        message: 'a new card can be requested only at request status 16',
-      });
-      expect(await world.historyOf(user)).toEqual(ISSUED);
-      expect(await detailsOf(user)).toEqual(before);
-    });
+        const res = await startRequest(user, 11, MOVE);
 
-    it('starts from 16 at status 1', async () => {
-      const user = await world.createUser({ history: [...ISSUED, 16] });
+        expect(res.status).toBe(201);
+        expect(await world.historyOf(user)).toEqual([...history, 1]);
+        expect((await entriesOf(user)).at(-1)).toMatchObject({
+          request_status: 1,
+          request_type: 11,
+        });
+        expect(await organizationOf(user)).toBe(ORG.OTHER_DEPARTMENT);
+      },
+    );
 
-      const res = await startRequest(user, 11);
+    it.each(
+      [15, 16].flatMap((from) =>
+        [
+          ['no body', {}],
+          ['user sent as null', { user: null }],
+          ['no organization', { user: { fname_th: 'ชื่อใหม่' } }],
+          ['a null organization', { user: { orgId: null } }],
+          ['the current organization', { user: { orgId: ORG.UNIT } }],
+        ].map(([what, body]) => ({ from, what, body })),
+      ),
+    )(
+      'refuses $what from $from with 400, changing nothing',
+      async ({ from, body }) => {
+        const history = from === 16 ? [...ISSUED, 16] : ISSUED;
+        const user = await world.createUser({ history });
+        const card = await world.giveMember(user, {
+          qrcode: '10001000',
+          is_active: from === 15,
+        });
+        const photo = await world.giveFile(user, 'photo');
+        const govcard = await world.giveFile(user, 'govcard');
+        const before = await detailsOf(user);
 
-      expect(res.status).toBe(201);
-      expect(await world.historyOf(user)).toEqual([...ISSUED, 16, 1]);
-      expect((await entriesOf(user)).at(-1)).toMatchObject({
-        request_status: 1,
-        request_type: 11,
-      });
-    });
+        const res = await startRequest(user, 11, {
+          ...(body as object),
+          experiences: DETAILS.experiences,
+        });
 
-    it('moves the user to their new organization, whose admins then see them', async () => {
-      const user = await world.createUser({ history: [...ISSUED, 16] });
-      const ongoing = async (adminId: number) =>
-        (
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({ message: SAME_ORG });
+        expect(await world.historyOf(user)).toEqual(history);
+        expect(await detailsOf(user)).toEqual(before);
+        expect(await organizationOf(user)).toBe(ORG.UNIT);
+        expect(await cardsOf(user)).toEqual([card]);
+        expect(await world.filesOf(user, 'photo')).toEqual([{ url: photo }]);
+        expect(await world.filesOf(user, 'govcard')).toEqual([
+          { url: govcard },
+        ]);
+        expect(existsSync(photo)).toBe(true);
+        expect(existsSync(govcard)).toBe(true);
+      },
+    );
+
+    it.each([
+      [15, ISSUED],
+      [16, [...ISSUED, 16]],
+    ])(
+      'moves the user starting from %i to their new organization, whose admins then see them',
+      async (_, history) => {
+        const user = await world.createUser({ history });
+        const ongoing = async (adminId: number) =>
           (
-            await world
-              .asAdmin(adminId)
-              .get('/admins/users?status=ongoing&page=1')
-          ).body as { data: { id: number }[] }
-        ).data.map((row) => row.id);
+            (
+              await world
+                .asAdmin(adminId)
+                .get('/admins/users?status=ongoing&page=1')
+            ).body as { data: { id: number }[] }
+          ).data.map((row) => row.id);
 
-      const res = await startRequest(user, 11, {
-        user: { orgId: ORG.OTHER_DEPARTMENT },
-      });
+        const res = await startRequest(user, 11, {
+          user: { orgId: ORG.OTHER_DEPARTMENT },
+        });
 
-      expect(res.status).toBe(201);
-      expect(
-        (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
-          .organizationId,
-      ).toBe(ORG.OTHER_DEPARTMENT);
-      expect(await ongoing(ADMIN.OTHER_DEPARTMENT)).toEqual([user]);
-      expect(await ongoing(ADMIN.DEPARTMENT)).toEqual([]);
-    });
+        expect(res.status).toBe(201);
+        expect(
+          (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
+            .organizationId,
+        ).toBe(ORG.OTHER_DEPARTMENT);
+        expect(await ongoing(ADMIN.OTHER_DEPARTMENT)).toEqual([user]);
+        expect(await ongoing(ADMIN.DEPARTMENT)).toEqual([]);
+      },
+    );
 
     it('refuses an organization that does not exist with 400, saving nothing', async () => {
       const user = await world.createUser({ history: [...ISSUED, 16] });
@@ -358,24 +441,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
           .organizationId,
       ).toBe(ORG.UNIT);
-    });
-
-    it('refuses a null organization with 400, saving nothing', async () => {
-      const user = await world.createUser({ history: [...ISSUED, 16] });
-
-      const res = await startRequest(user, 11, { user: { orgId: null } });
-
-      expect(res.status).toBe(400);
-      expect(await world.historyOf(user)).toEqual([...ISSUED, 16]);
-    });
-
-    it('starts the request when user is sent as null', async () => {
-      const user = await world.createUser({ history: [...ISSUED, 16] });
-
-      const res = await startRequest(user, 11, { user: null });
-
-      expect(res.status).toBe(201);
-      expect(await world.historyOf(user)).toEqual([...ISSUED, 16, 1]);
     });
 
     it('lets a Ministry admin cancel the card of a user in an organization below theirs, so the user can start it', async () => {
@@ -400,7 +465,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
       expect(await cardsOf(user)).toEqual([
         expect.objectContaining({ is_active: false }),
       ]);
-      expect((await startRequest(user, 11)).status).toBe(201);
+      expect((await startRequest(user, 11, MOVE)).status).toBe(201);
     });
 
     const numbersInUse = async () => {
@@ -423,7 +488,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
       });
       const used = await numbersInUse();
 
-      expect((await startRequest(user, 11)).status).toBe(201);
+      expect((await startRequest(user, 11, MOVE)).status).toBe(201);
       await walkToIssued(user);
 
       expect(await world.historyOf(user)).toEqual([
@@ -452,7 +517,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
 
     const toStep7 = async (user: number) => {
       const admin = world.asAdmin(ADMIN.MINISTRY);
-      expect((await startRequest(user, 11)).status).toBe(201);
+      expect((await startRequest(user, 11, MOVE)).status).toBe(201);
       const uploaded = await world
         .asUser(user)
         .post('/users/me/files')
@@ -577,7 +642,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
     };
 
     it.each([
-      ...[3, 4, 5, 6, 7, 8, 9, 10].map((type) => [type, 15]),
+      ...[3, 4, 5, 6, 7, 8, 9, 10, 11].map((type) => [type, 15]),
       ...[3, 4, 5, 6, 7, 8, 9, 10, 11].map((type) => [type, 16]),
     ])(
       'deletes the photo, government card and police report when a type %i request starts from %i, and keeps the rest',
@@ -586,7 +651,15 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
           from === 16 ? [...ISSUED, 16] : ISSUED,
         );
 
-        expect((await startRequest(user, requestType, {})).status).toBe(201);
+        expect(
+          (
+            await startRequest(
+              user,
+              requestType,
+              requestType === 11 ? MOVE : {},
+            )
+          ).status,
+        ).toBe(201);
 
         expect(await storedOf(user)).toEqual({
           photo: [],
