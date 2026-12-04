@@ -265,5 +265,28 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
         });
       },
     );
+
+    it("still refuses type 2 more than 30 days before the Old card's end date", async () => {
+      const user = await rejectedCardHolder();
+
+      const res = await startRequest(user, 2);
+
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        message:
+          "a request of type 2 can be started only from 2031-01-01, 30 days before the card's end date",
+      });
+      expect(await world.historyOf(user)).toEqual([...ISSUED, 1, 16]);
+    });
+
+    it("lets the user start type 2 from 30 days before the Old card's end date", async () => {
+      const user = await rejectedCardHolder();
+      world.setToday('2031-01-01');
+
+      const res = await startRequest(user, 2);
+
+      expect(res.status).toBe(201);
+      expect(await world.historyOf(user)).toEqual([...ISSUED, 1, 16, 1]);
+    });
   });
 });

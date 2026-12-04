@@ -27,9 +27,15 @@ export const startNewCard = async (
     return;
   }
 
+  // A rejected request leaves its card with no dates, so the window is set by
+  // the latest card that was issued.
+  const issued = await tx.members.findFirst({
+    where: { userId, end_date: { not: null } },
+    orderBy: { member_id: 'desc' },
+  });
   const daysBefore = rule.startsDaysBeforeEndDate;
-  if (daysBefore !== undefined && oldCard.end_date) {
-    const opens = addDays(oldCard.end_date, -daysBefore);
+  if (daysBefore !== undefined && issued?.end_date) {
+    const opens = addDays(issued.end_date, -daysBefore);
     if (clock.today() < opens) {
       throw new ForbiddenException(
         `a request of type ${requestType} can be started only from ${isoDate(opens)}, ${daysBefore} days before the card's end date`,
