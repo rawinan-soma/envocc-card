@@ -98,11 +98,15 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
       },
     );
 
-    it('answers 404 for an unknown user', async () => {
+    it('answers 404 for an unknown user and changes nothing', async () => {
+      const user = await inRequest(4);
+      const before = await world.historyOf(user);
+
       const res = await reject(9999, { current_status: 4 });
 
       expect(res.status).toBe(404);
       expect(res.body).toMatchObject({ message: 'user not found' });
+      expect(await world.prisma.requests.count()).toBe(before.length);
     });
   });
 
@@ -208,7 +212,10 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
       const res = await reject(user, { current_status: 1 });
 
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ message: "user's status mismatched" });
+      expect(res.body).toMatchObject({
+        message:
+          "the user's request status has changed since you loaded it: reload and try again",
+      });
       expect(await world.historyOf(user)).toEqual(before);
     });
 

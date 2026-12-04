@@ -1,6 +1,6 @@
 # API changes for the frontend
 
-Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup), up to `ef036a9`.
+Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
 
 - Every path below is under the global prefix `/envocc-card/api/v2`.
 - Auth is cookie-based: admins send `Authentication_Admin`, users send `Authentication_User`. Both are set by the login endpoints.
@@ -307,7 +307,7 @@ The reject adds a status-16 entry with the `request_type` of the user's current 
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `current_status` | number | yes | Must equal the user's latest status, or the request fails with 400 `user's status mismatched`. |
+| `current_status` | number | yes | Must equal the user's latest status, or the request fails with 400. |
 | `description` | string | no | The reason. Stored on the new status entry. |
 
 ```http
@@ -337,7 +337,7 @@ Content-Type: application/json
 
 | Status | `message` | When |
 |---|---|---|
-| 400 | `user's status mismatched` | `current_status` isn't the user's latest status. Reload and retry. |
+| 400 | `the user's request status has changed since you loaded it: reload and try again` | `current_status` isn't the user's latest status, for example if another admin moved the user first. |
 | 400 | `a request can be rejected only at request status 1, 4 or 6` | The user is at any other status. |
 | 400 | `only a request for a new card (Request Types 2–11) can be rejected` | The user's request is a first-card request (Request Type 1). Use a Revert instead. |
 | 400 | an array of validation messages | The body is invalid, for example `current_status` is missing. |

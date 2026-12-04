@@ -5,7 +5,6 @@ import {
   ForbiddenException,
   HttpException,
   InternalServerErrorException,
-  NotFoundException,
 } from '@nestjs/common';
 import { OrgLevel, Prisma } from '@prisma/client';
 
@@ -20,6 +19,7 @@ import { addStatusEntry, latestStatusEntry, lockUser } from './status-history';
 import {
   adminUpdateRefusal,
   isRevert,
+  CARD_CANCELLED,
   rejectRefusal,
 } from './request-statuses';
 import { FIRST_CARD } from './request-types';
@@ -33,12 +33,32 @@ const REVERT_TO_0_FILES = [
   'policeReport',
 ] as const;
 
-const REVERT_LEVELS = [OrgLevel.DEPARTMENT, OrgLevel.MINISTRY] as const;
-const REJECT_LEVELS = [
-  OrgLevel.UNIT,
-  OrgLevel.DEPARTMENT,
-  OrgLevel.MINISTRY,
-] as const;
+interface AdminScopePolicy {
+  levels: readonly OrgLevel[];
+  refusal: string;
+}
+
+const REVERT_POLICY: AdminScopePolicy = {
+  levels: [OrgLevel.DEPARTMENT, OrgLevel.MINISTRY],
+  refusal: 'only DEPARTMENT or MINISTRY admins can revert',
+};
+
+const REJECT_POLICY: AdminScopePolicy = {
+  levels: [OrgLevel.UNIT, OrgLevel.DEPARTMENT, OrgLevel.MINISTRY],
+  refusal: 'only UNIT, DEPARTMENT or MINISTRY admins can reject a request',
+};
+
+// Revert and Reject request answer their own HTTP errors as they are and any
+// database or unexpected error with a generic one.
+const adminActionError = (err: unknown) => {
+  if (err instanceof HttpException) {
+    return err;
+  }
+  if (err instanceof PrismaClientKnownRequestError) {
+    return new BadRequestException('bad request by user');
+  }
+  return new InternalServerErrorException('something went wrong');
+};
 
 @Injectable()
 export class RequestService {
@@ -121,13 +141,7 @@ export class RequestService {
       const { entry, filesToDelete } = await this.prisma.$transaction(
         async (tx) => {
           await lockUser(tx, userId);
-          await this.checkAdminScope(
-            tx,
-            adminId,
-            userId,
-            REVERT_LEVELS,
-            'only DEPARTMENT or MINISTRY admins can revert',
-          );
+          await this.checkAdminScope(tx, adminId, userId, REVERT_POLICY);
 
           const current = await latestStatusEntry(tx, userId);
 
@@ -209,19 +223,9 @@ export class RequestService {
 
       await this.filesService.deleteFilesFromDisk(filesToDelete);
       return entry;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(err);
-      if (
-        err instanceof BadRequestException ||
-        err instanceof ForbiddenException ||
-        err instanceof NotFoundException
-      ) {
-        throw err;
-      } else if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else {
-        throw new InternalServerErrorException('something went wrong');
-      }
+      throw adminActionError(err);
     }
   }
 
@@ -236,17 +240,13 @@ export class RequestService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await lockUser(tx, userId);
-        await this.checkAdminScope(
-          tx,
-          adminId,
-          userId,
-          REJECT_LEVELS,
-          'only UNIT, DEPARTMENT or MINISTRY admins can reject a request',
-        );
+        await this.checkAdminScope(tx, adminId, userId, REJECT_POLICY);
 
         const current = await latestStatusEntry(tx, userId);
         if (current?.request_status !== reject.current_status) {
-          throw new BadRequestException(`user's status mismatched`);
+          throw new BadRequestException(
+            "the user's request status has changed since you loaded it: reload and try again",
+          );
         }
 
         const refusal = rejectRefusal(
@@ -259,7 +259,7 @@ export class RequestService {
 
         const { entry } = await addStatusEntry(tx, {
           userId,
-          status: 16,
+          status: CARD_CANCELLED,
           requestType: current.request_type,
           approver: adminId,
           description: reject.description,
@@ -267,26 +267,19 @@ export class RequestService {
         });
         return entry;
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(err);
-      if (err instanceof HttpException) {
-        throw err;
-      } else if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else {
-        throw new InternalServerErrorException('something went wrong');
-      }
+      throw adminActionError(err);
     }
   }
 
-  // The admin's organization must be at one of `levels` and hold the user,
-  // directly or below it.
+  // The admin's organization must be at one of the policy's levels and hold
+  // the user, directly or below it.
   private async checkAdminScope(
     tx: Prisma.TransactionClient,
     adminId: number,
     userId: number,
-    levels: readonly OrgLevel[],
-    refusal: string,
+    { levels, refusal }: AdminScopePolicy,
   ) {
     const admin = await tx.admins.findUnique({
       where: { id: adminId },

@@ -41,6 +41,8 @@ export const REQUEST_STATUSES: Readonly<Record<number, RequestStatusRule>> = {
   16: {},
 };
 
+export const CARD_CANCELLED = 16;
+
 export const SIGNING_METHOD_STATUSES: readonly number[] = [8, 10, 11];
 
 export const USER_SENDS_DOCUMENTS_STATUSES = Object.entries(
@@ -78,13 +80,11 @@ export const adminUpdateRefusal = (from: number, to: number) => {
   return undefined;
 };
 
-const inWords = (statuses: readonly number[]) =>
-  `${statuses.slice(0, -1).join(', ')} or ${statuses.at(-1)}`;
-
 // Why a Reject request (see CONTEXT.md) is refused, or undefined when allowed.
 export const rejectRefusal = (status: number, requestType: number) => {
   if (!ADMIN_REJECTS_STATUSES.includes(status)) {
-    return `a request can be rejected only at request status ${inWords(ADMIN_REJECTS_STATUSES)}`;
+    const allowed = ADMIN_REJECTS_STATUSES;
+    return `a request can be rejected only at request status ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`;
   }
   if (!isNewCardRequest(requestType)) {
     return 'only a request for a new card (Request Types 2–11) can be rejected';
