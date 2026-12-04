@@ -679,6 +679,19 @@ export class UsersService {
           );
         }
 
+        if (type.changesOrganization) {
+          const { organizationId } = await tx.users.findUniqueOrThrow({
+            where: { id: userId },
+            select: { organizationId: true },
+          });
+          const orgId = data.user?.orgId;
+          if (orgId == null || orgId === organizationId) {
+            throw new BadRequestException(
+              'a change of organization needs an organization other than your current one',
+            );
+          }
+        }
+
         await startNewCard(tx, userId, requestType, current.request_status);
 
         await tx.users.update({
