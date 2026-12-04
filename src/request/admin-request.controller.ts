@@ -11,6 +11,7 @@ import { RequestService } from './request.service';
 import type { RequestwithAdminData } from 'src/admin-auth/request-admin.interface';
 import { StatusCreateDto } from './dto/status-create.dto';
 import { RevertStatusDto } from './dto/revert-status.dto';
+import { RejectRequestDto } from './dto/reject-request.dto';
 import { JwtAccessGuardAdmin } from 'src/admin-auth/jwt-access.guard';
 
 @UseGuards(JwtAccessGuardAdmin)
@@ -35,5 +36,15 @@ export class AdminRequestController {
   ) {
     const adminId = request.user.id;
     return await this.requestService.revertStatus(userId, revert, adminId);
+  }
+
+  @Post('users/:userId/requests/reject')
+  async rejectRequestHandler(
+    @Req() request: RequestwithAdminData,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body() reject: RejectRequestDto,
+  ) {
+    const adminId = request.user.id;
+    return await this.requestService.rejectRequest(userId, reject, adminId);
   }
 }

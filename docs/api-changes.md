@@ -1,6 +1,6 @@
 # API changes for the frontend
 
-Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup), up to `ef036a9`.
+Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
 
 - Every path below is under the global prefix `/envocc-card/api/v2`.
 - Auth is cookie-based: admins send `Authentication_Admin`, users send `Authentication_User`. Both are set by the login endpoints.
@@ -18,8 +18,10 @@ Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup), up to `ef03
   6. [The admin document upload moved to `POST admins/users/:userId/files`](#6-the-admin-document-upload-moved-to-post-adminsusersuseridfiles)
   7. [Request Statuses 2, 3 and 5 are retired](#7-request-statuses-2-3-and-5-are-retired)
   8. [Admin file routes are limited to the admin's organization](#8-admin-file-routes-are-limited-to-the-admins-organization)
+  9. [The status update moves a user to 16 only from 15](#9-the-status-update-moves-a-user-to-16-only-from-15)
 - [New endpoints](#new-endpoints)
   - [`POST admins/users/:userId/requests/revert`](#post-adminsusersuseridrequestsrevert)
+  - [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject)
   - [`GET admins/users/all`](#get-adminsusersall)
   - [`GET admins/users/:userId/requests/form`](#get-adminsusersuseridrequestsform)
   - [`GET admins/users/:userId/requests/exp`](#get-adminsusersuseridrequestsexp)
@@ -213,6 +215,19 @@ Issue #48. The Request Status steps were redrawn: the user sends their documents
 { "message": "user is outside your organization", "error": "Forbidden", "statusCode": 403 }
 ```
 
+### 9. The status update moves a user to 16 only from 15
+
+Issue #65. `POST admins/users/requests/update` with a `next_status` of **16** is accepted only when the user is at **15**, which cancels their card as before. From any other status it answers 400 and changes nothing. A request for a new card (types 2–11) at request status 1, 4 or 6 can be ended early with [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject), which has its own level, organization, status and type checks. At other statuses, and for a first-card request, that route refuses too. Before, the status update moved a user to 16 from any lower status.
+
+```json
+400 Bad Request
+{
+  "message": "moving to 16 is allowed only from 15: a request for a new card at request status 1, 4 or 6 can be ended with POST admins/users/:userId/requests/reject",
+  "error": "Bad Request",
+  "statusCode": 400
+}
+```
+
 ## New endpoints
 
 ### `POST admins/users/:userId/requests/revert`
@@ -229,7 +244,7 @@ Issue #7. Sends a user's card request back to an earlier Request Status.
 | **1** | 2–14 | Deletes the files listed in `delete_files`. Clears the card's start and end dates. |
 | **6** | 7–14 | Deletes the files listed in `delete_files`. Clears the card's start and end dates. |
 | **7** | 8–14 | Clears the card's start and end dates. |
-| **15** | 16 | Reactivates the card. |
+| **15** | 16 | Reactivates the card. Only when the user reached 16 from 15 (an admin cancelled the card). Refused after a Reject request. |
 
 Every Revert except a revert to 0 adds a new status-history entry, with the `request_type` of the user's current request. The user keeps their Member Number and QR code.
 
@@ -285,12 +300,65 @@ A revert to 0 has no `delete_files`, because it always deletes everything:
 | 400 | `user's status mismatched` | `current_status` isn't the user's latest status, for example if another admin moved the user first. Reload and retry. |
 | 400 | `cannot revert from 16 to 6` | The move isn't in the table above. |
 | 400 | `only a first-card request (Request Type 1) can be reverted to 0` | The user's request is of types 2–11 (a card holder's new request). Revert it to 1, 6 or 7 instead. |
+| 400 | `only a card cancelled from 15 can be reverted to 15: this user reached 16 another way, such as a Reject request, so they start a new request instead` | The user reached 16 by a Reject request, not from 15. Their old card is no longer valid. See `docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md`. |
 | 400 | an array of validation messages | The body is invalid, for example `delete_files` contains `"reqFile"`. |
 | 403 | `only DEPARTMENT or MINISTRY admins can revert` | The admin's organization is a REGION, PROVINCE or UNIT. |
 | 403 | `user is outside your organization` | The user isn't in the admin's organization or one below it. |
 | 404 | `user not found` | |
 
 Each Revert runs in one database transaction, so if it fails nothing changes. Files on disk are deleted only after it commits.
+
+### `POST admins/users/:userId/requests/reject`
+
+Issue #63. Ends a request for a new card (Request Types 2–11) early with a **Reject request**, and sends the user to Request Status 16. Use it when the request should not go on where it is, for example when the user picked the wrong organization. The user then starts a new request themselves from 16. See `docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md`.
+
+**Who can call it:** admins of a **UNIT**, **DEPARTMENT** or **MINISTRY** organization, for users in their own organization or one below it.
+
+**When:** only while the user's request is at status **1**, **4** or **6**. From 7 on, use a Revert instead.
+
+The reject adds a status-16 entry with the `request_type` of the user's current request, the admin as `approver`, and the `description`. It sets every card of the user not valid (`is_active: false`). Only a type 2 request started from 15 still had a valid Old card, and that card stops verifying. It deletes no files and does not bring back anything deleted when the request started. The user sends their government card and photo again with the next request. That request keeps the Member Number of the user's latest issued card, so a number a rejected type 11 request got at step 7 is not used.
+
+**Request**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `current_status` | number | yes | Must equal the user's latest status, or the request fails with 400. |
+| `description` | string | no | The reason. Stored on the new status entry. |
+
+```http
+POST /envocc-card/api/v2/admins/users/42/requests/reject
+Cookie: Authentication_Admin=<token>
+Content-Type: application/json
+
+{ "current_status": 4, "description": "เลือกหน่วยงานผิด กรุณายื่นคำขอใหม่" }
+```
+
+**Response**: the new status entry.
+
+```json
+201 Created
+{
+  "id": 412,
+  "userId": 42,
+  "request_status": 16,
+  "request_type": 11,
+  "approver": 7,
+  "description": "เลือกหน่วยงานผิด กรุณายื่นคำขอใหม่",
+  "date_update": "2026-12-04T03:21:45.112Z"
+}
+```
+
+**Errors.** Nothing changes when the reject is refused.
+
+| Status | `message` | When |
+|---|---|---|
+| 400 | `user's status mismatched` | `current_status` isn't the user's latest status, for example if another admin moved the user first. |
+| 400 | `a request can be rejected only at request status 1, 4 or 6` | The user is at any other status. |
+| 400 | `only a request for a new card (Request Types 2–11) can be rejected` | The user's request is a first-card request (Request Type 1). Use a Revert instead. |
+| 400 | an array of validation messages | The body is invalid, for example `current_status` is missing. |
+| 403 | `only UNIT, DEPARTMENT or MINISTRY admins can reject a request` | The admin's organization is a REGION or PROVINCE. |
+| 403 | `user is outside your organization` | The user isn't in the admin's organization or one below it. |
+| 404 | `user not found` | |
 
 ### `GET admins/users/all`
 
@@ -586,9 +654,9 @@ Content-Type: application/json
 { "user": { "position_lvId": 3 } }
 ```
 
-- **When:** only while the user's current request status is **15** (card issued) or **16** (card cancelled), and type 11 only at **16**: see [Change of organization (type 11)](#change-of-organization-type-11). Before, it was accepted at any status.
+- **When:** only while the user's current request status is **15** (card issued) or **16** (card cancelled), for every type. Type 11 also needs a new organization: see [Change of organization (type 11)](#change-of-organization-type-11). Before, it was accepted at any status.
 - **Body:** `user` (the user's details) and `experiences` (items added to the user's experiences) are both optional. They are saved in the same transaction as the new status: either the request starts and they are saved, or nothing is saved. Before, `user` was required (`400 invalid user input`) and sending `experiences` failed with 500.
-- **`user`** takes the same fields as [`PATCH users/me`](#personal-data-only-at-request-status-0-1-or-6): `user.orgId` moves the user to that organization, and an `orgId` that is not an organization answers `400 organization not found` and starts nothing. A `password` sent is ignored. Before, `orgId` answered 500 and a `password` was saved as sent, unhashed.
+- **`user`** takes the same fields as [`PATCH users/me`](#personal-data-only-at-request-status-0-1-or-6): `user.orgId` moves the user to that organization, for any Request Type, and an `orgId` that is not an organization answers `400 organization not found` and starts nothing. A `password` sent is ignored. Before, `orgId` answered 500 and a `password` was saved as sent, unhashed.
 - **`experiences`** items get `exp_years`, the whole years from `exp_fdate` to `exp_ldate`, as when registering or with `POST users/me/experiences`. Before, it was saved empty (`null`).
 - **Response:** `201` with an empty body. The user is now at status 1. The new Status History entry has the `request_type` given and no `approver` (it used to carry the user's own id in that admin field).
 - **Two requests sent at once** start one request. The other answers 403.
@@ -602,7 +670,7 @@ Content-Type: application/json
 | 400 | `Validation failed (numeric string is expected)` | `requestType` is missing or not a number. |
 | 400 | `bad request by user` | A `user` field names a row that does not exist, for example an unknown `positionId`. Nothing is saved and no request starts. Before, it answered 500. |
 | 403 | `a new card can be requested only at request status 15 or 16` | The user is at any other status, or has no status history. |
-| 403 | `a new card can be requested only at request status 16` | `requestType` is 11 and the user is at any other status, 15 included. |
+| 400 | `a change of organization needs an organization other than your current one` | `requestType` is 11 and the body has no `user.orgId`, a `null` one, or the user's current organization. Nothing is saved and no file is deleted. |
 
 Once started, the request walks the same statuses to 15 as a first-card request, and every Status History entry it adds carries its `request_type`, whichever route writes it. Before, the entries written by `POST admins/members` (signing method) and `PATCH admins/members/:userId/activate` (approval date) always had `request_type` 1.
 
@@ -615,7 +683,7 @@ Issue #55. The card a user holds when they start a request for a new card is the
 | Request Type | The Old card while the request runs |
 |---|---|
 | 2 (expired) | Stays valid when the request starts from **15**. Started from **16** (card cancelled), it stays not valid, as for every type. |
-| 3–11 | Stops being valid as soon as `POST users/me/card` succeeds (type 11 starts from a cancelled card, so it already was not). |
+| 3–11 | Stops being valid as soon as `POST users/me/card` succeeds. |
 
 Starting any request from **16** sets every card of the user not valid, whatever its type, even when the admin who cancelled it did not call `PATCH admins/members/:userId/deactivate`.
 
@@ -668,26 +736,20 @@ Example: the card ends on 1 Mar 2027. The request may start from 30 Jan 2027. Th
 
 Issue #56. A user who moves to another organization asks for a card with `POST users/me/card?requestType=11`.
 
-**Starting it.** Accepted only at request status **16** (card cancelled). At 15 it answers:
+**Starting it.** Issue #61. Accepted at request status **15** (card issued) or **16** (card cancelled), as for types 2–10. The old organization does not have to cancel the card first. Before, type 11 was accepted only at 16, and at 15 it answered `403 a new card can be requested only at request status 16`.
+
+The body must move the user to another organization: `user.orgId` must name an organization other than the user's current one. Without `user.orgId`, with `null`, or with the current organization, it answers the following and changes nothing (no status entry, no data change, no file deleted, and the Old card stays as it was):
 
 ```json
-403 Forbidden
+400 Bad Request
 {
-  "message": "a new card can be requested only at request status 16",
-  "error": "Forbidden",
-  "statusCode": 403
+  "message": "a change of organization needs an organization other than your current one",
+  "error": "Bad Request",
+  "statusCode": 400
 }
 ```
 
-The check reads the request status, not whether the card is set inactive. So the old organization's admin cancels the card first: `POST admins/users/requests/update` from 15 to 16, and `PATCH admins/members/:userId/deactivate` to stop the card being valid. When the old organization does not act, a Ministry admin may do the same. Both routes accept any admin for any user, whatever their organization, as before.
-
-```http
-POST /envocc-card/api/v2/admins/users/requests/update
-Cookie: Authentication_Admin=<token>
-Content-Type: application/json
-
-{ "user": 42, "current_status": 15, "next_status": 16, "request_type": 1, "description": "ย้ายสังกัด" }
-```
+Started from 15, the Old card stops being valid at once, as for types 3–10. The government card and photo are deleted, so the user sends them again.
 
 **The new organization.** The user sends their new organization as `user.orgId` in the body. The request then belongs to it: the new organization's admins see the user in `GET admins/users`, and the old organization's admins no longer do.
 
@@ -747,7 +809,18 @@ At any other status, or with no status history, these answer `403` and change no
 }
 ```
 
-`PATCH users/me` takes the organization as `orgId`, the field registering uses, and saves it as the user's organization. An `orgId` that is not an organization answers `400 organization not found`. Before, sending `orgId` answered 500, so the organization could not be changed. A `password` sent is ignored: the password changes only by a password reset (`POST auth/reset-password`). Before, it was saved as sent, unhashed.
+`PATCH users/me` takes the organization as `orgId`, the field registering uses, and saves it as the user's organization. An `orgId` that is not an organization answers `400 organization not found`, except during a request for a new card (below), where any `orgId` other than the current one answers `403` first. Before, sending `orgId` answered 500, so the organization could not be changed. A `password` sent is ignored: the password changes only by a password reset (`POST auth/reset-password`). Before, it was saved as sent, unhashed.
+
+During a request for a new card (Request Types 2–11), the organization is fixed at status 1 and 6 (issue #62). A `PATCH users/me` whose `orgId` differs from the user's current organization answers `403` and saves nothing from that request, not even the other fields sent with it. This includes an `orgId` that is not an organization, and `null`. An `orgId` equal to the current organization counts as no change and the edit is saved. Edits without `orgId` are saved as before. A first-card request (type 1) can still change the organization at 0, 1 and 6.
+
+```json
+403 Forbidden
+{
+  "message": "the organization cannot be changed during a request for a new card",
+  "error": "Forbidden",
+  "statusCode": 403
+}
+```
 
 Once a card is issued (15) or cancelled (16), the user changes their details by starting a request for a new card with [`POST users/me/card`](#starting-a-request-for-a-new-card-post-usersmecard), which saves the details in its body.
 

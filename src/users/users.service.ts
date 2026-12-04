@@ -16,7 +16,11 @@ import {
   latestStatusEntry,
   lockUser,
 } from 'src/request/status-history';
-import { editPersonalData, toUserUpdate } from './edit-personal-data';
+import {
+  editPersonalData,
+  movesOrganization,
+  toUserUpdate,
+} from './edit-personal-data';
 import { expYears } from 'src/experiences/exp-years';
 import { REQUEST_TYPES, USER_STARTED_TYPES } from 'src/request/request-types';
 import { FilesService } from 'src/files/files.service';
@@ -513,11 +517,15 @@ export class UsersService {
 
   async updateUser(id: number, data: UserUpdateInternalDto) {
     try {
-      return await editPersonalData(this.prisma, id, async (tx) =>
-        tx.users.update({
-          where: { id: id },
-          data: await toUserUpdate(tx, data),
-        }),
+      return await editPersonalData(
+        this.prisma,
+        id,
+        async (tx) =>
+          tx.users.update({
+            where: { id: id },
+            data: await toUserUpdate(tx, data),
+          }),
+        data.orgId,
       );
     } catch (err) {
       if (err instanceof HttpException) {
@@ -673,6 +681,15 @@ export class UsersService {
           throw new ForbiddenException(
             `a new card can be requested only at request status ${startsFrom.join(' or ')}`,
           );
+        }
+
+        if (type.changesOrganization) {
+          const orgId = data.user?.orgId;
+          if (orgId == null || !(await movesOrganization(tx, userId, orgId))) {
+            throw new BadRequestException(
+              'a change of organization needs an organization other than your current one',
+            );
+          }
         }
 
         await startNewCard(tx, userId, requestType, current.request_status);

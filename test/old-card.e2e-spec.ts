@@ -1,11 +1,13 @@
 import {
   ADMIN,
+  ORG,
   CardRequestWorld,
   createCardRequestWorld,
 } from './support/card-request-world';
 
 const ISSUED = [0, 1, 4, 7, 8, 9, 15];
 const QRCODE = '55556666';
+const MOVE = { user: { orgId: ORG.OTHER_DEPARTMENT } };
 
 describe('The Old card while a request for a new card runs', () => {
   let world: CardRequestWorld;
@@ -108,6 +110,25 @@ describe('The Old card while a request for a new card runs', () => {
       await expectNotValid(user);
     },
   );
+
+  it('stops being valid when a request of type 11 starts from 15 with a new organization', async () => {
+    const user = await cardHolder();
+    await expectValid(user);
+
+    const res = await startRequest(user, 11, MOVE);
+
+    expect(res.status).toBe(201);
+    await expectNotValid(user);
+  });
+
+  it('stays valid when a request of type 11 is refused for keeping the same organization', async () => {
+    const user = await cardHolder();
+
+    const res = await startRequest(user, 11, { user: { orgId: ORG.UNIT } });
+
+    expect(res.status).toBe(400);
+    await expectValid(user);
+  });
 
   it('stays valid while a request of type 2 runs', async () => {
     const user = await cardHolder();
