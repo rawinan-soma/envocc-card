@@ -7,6 +7,7 @@ import {
 
 const ISSUED = [0, 1, 4, 7, 8, 9, 15];
 const QRCODE = '55556666';
+const MOVE = { user: { orgId: ORG.OTHER_DEPARTMENT } };
 
 describe('The Old card while a request for a new card runs', () => {
   let world: CardRequestWorld;
@@ -114,9 +115,7 @@ describe('The Old card while a request for a new card runs', () => {
     const user = await cardHolder();
     await expectValid(user);
 
-    const res = await startRequest(user, 11, {
-      user: { orgId: ORG.OTHER_DEPARTMENT },
-    });
+    const res = await startRequest(user, 11, MOVE);
 
     expect(res.status).toBe(201);
     await expectNotValid(user);

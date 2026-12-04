@@ -10,7 +10,7 @@ import {
 const ISSUED = [0, 1, 4, 7, 8, 9, 15];
 const REFUSED = 'a new card can be requested only at request status 15 or 16';
 const BAD_TYPE = 'requestType must be one of 2, 3, 4, 5, 6, 7, 8, 9, 10, 11';
-const SAME_ORG =
+const NEEDS_NEW_ORG =
   'a change of organization needs an organization other than your current one';
 const MOVE = { user: { orgId: ORG.OTHER_DEPARTMENT } };
 
@@ -60,6 +60,10 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
     ).fname_th,
     experiences: await world.prisma.experiences.count({ where: { userId } }),
   });
+
+  const organizationOf = async (userId: number) =>
+    (await world.prisma.users.findUniqueOrThrow({ where: { id: userId } }))
+      .organizationId;
 
   const walkToIssued = async (userId: number) => {
     const admin = world.asAdmin(ADMIN.MINISTRY);
@@ -139,10 +143,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
 
       expect(res.status).toBe(201);
       expect(await world.historyOf(user)).toEqual([...ISSUED, 1]);
-      expect(
-        (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
-          .organizationId,
-      ).toBe(ORG.OTHER_DEPARTMENT);
+      expect(await organizationOf(user)).toBe(ORG.OTHER_DEPARTMENT);
     },
   );
 
@@ -158,10 +159,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
 
     expect(res.status).toBe(403);
     expect(await world.historyOf(user)).toEqual(ISSUED);
-    expect(
-      (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
-        .organizationId,
-    ).toBe(ORG.UNIT);
+    expect(await organizationOf(user)).toBe(ORG.UNIT);
   });
 
   it('works out the years of each experience sent along', async () => {
@@ -332,10 +330,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         orderBy: { member_id: 'asc' },
       });
 
-    const organizationOf = async (userId: number) =>
-      (await world.prisma.users.findUniqueOrThrow({ where: { id: userId } }))
-        .organizationId;
-
     it.each([
       [15, ISSUED],
       [16, [...ISSUED, 16]],
@@ -385,7 +379,7 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         });
 
         expect(res.status).toBe(400);
-        expect(res.body).toMatchObject({ message: SAME_ORG });
+        expect(res.body).toMatchObject({ message: NEEDS_NEW_ORG });
         expect(await world.historyOf(user)).toEqual(history);
         expect(await detailsOf(user)).toEqual(before);
         expect(await organizationOf(user)).toBe(ORG.UNIT);
@@ -415,17 +409,13 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
             ).body as { data: { id: number }[] }
           ).data.map((row) => row.id);
 
-        const res = await startRequest(user, 11, {
-          user: { orgId: ORG.OTHER_DEPARTMENT },
-        });
+        const res = await startRequest(user, 11, MOVE);
 
         expect(res.status).toBe(201);
-        expect(
-          (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
-            .organizationId,
-        ).toBe(ORG.OTHER_DEPARTMENT);
+        expect(await organizationOf(user)).toBe(ORG.OTHER_DEPARTMENT);
         expect(await ongoing(ADMIN.OTHER_DEPARTMENT)).toEqual([user]);
         expect(await ongoing(ADMIN.DEPARTMENT)).toEqual([]);
+        expect(await ongoing(ADMIN.UNIT)).toEqual([]);
       },
     );
 
@@ -437,13 +427,10 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({ message: 'organization not found' });
       expect(await world.historyOf(user)).toEqual([...ISSUED, 16]);
-      expect(
-        (await world.prisma.users.findUniqueOrThrow({ where: { id: user } }))
-          .organizationId,
-      ).toBe(ORG.UNIT);
+      expect(await organizationOf(user)).toBe(ORG.UNIT);
     });
 
-    it('lets a Ministry admin cancel the card of a user in an organization below theirs, so the user can start it', async () => {
+    it('lets a Ministry admin cancel the card of a user in an organization below theirs, after which the user can still start type 11 from 16', async () => {
       const user = await world.createUser({ history: ISSUED });
       await world.giveMember(user, { qrcode: '12341234' });
       const admin = world.asAdmin(ADMIN.MINISTRY);

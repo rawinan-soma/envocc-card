@@ -12,6 +12,8 @@ interface RequestTypeRule {
   // The new card gets a Member Number never used before instead of keeping the
   // Old card's (see Member Number in CONTEXT.md).
   newMemberNumber?: true;
+  // Starting it requires a user.orgId other than the user's current
+  // organization.
   changesOrganization?: true;
 }
 
