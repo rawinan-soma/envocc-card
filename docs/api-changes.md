@@ -230,7 +230,7 @@ Issue #7. Sends a user's card request back to an earlier Request Status.
 | **1** | 2–14 | Deletes the files listed in `delete_files`. Clears the card's start and end dates. |
 | **6** | 7–14 | Deletes the files listed in `delete_files`. Clears the card's start and end dates. |
 | **7** | 8–14 | Clears the card's start and end dates. |
-| **15** | 16 | Reactivates the card. |
+| **15** | 16 | Reactivates the card. Only when the user reached 16 from 15 (an admin cancelled the card). Refused after a Reject request. |
 
 Every Revert except a revert to 0 adds a new status-history entry, with the `request_type` of the user's current request. The user keeps their Member Number and QR code.
 
@@ -286,6 +286,7 @@ A revert to 0 has no `delete_files`, because it always deletes everything:
 | 400 | `user's status mismatched` | `current_status` isn't the user's latest status, for example if another admin moved the user first. Reload and retry. |
 | 400 | `cannot revert from 16 to 6` | The move isn't in the table above. |
 | 400 | `only a first-card request (Request Type 1) can be reverted to 0` | The user's request is of types 2–11 (a card holder's new request). Revert it to 1, 6 or 7 instead. |
+| 400 | `only a card cancelled from 15 can be reverted to 15: this user reached 16 another way, such as a Reject request, so they start a new request instead` | The user reached 16 by a Reject request, not from 15. Their old card is no longer valid. See `docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md`. |
 | 400 | an array of validation messages | The body is invalid, for example `delete_files` contains `"reqFile"`. |
 | 403 | `only DEPARTMENT or MINISTRY admins can revert` | The admin's organization is a REGION, PROVINCE or UNIT. |
 | 403 | `user is outside your organization` | The user isn't in the admin's organization or one below it. |
