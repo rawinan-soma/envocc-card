@@ -6,6 +6,17 @@ import { REQUEST_TYPES } from 'src/request/request-types';
 export const latestCard = (db: Prisma.TransactionClient, userId: number) =>
   db.members.findFirst({ where: { userId }, orderBy: { member_id: 'desc' } });
 
+// A request that has not reached its card yet has a card with no dates, so the
+// latest card the user actually held is the latest one with an end date.
+export const latestIssuedCard = (
+  db: Prisma.TransactionClient,
+  userId: number,
+) =>
+  db.members.findFirst({
+    where: { userId, end_date: { not: null } },
+    orderBy: { member_id: 'desc' },
+  });
+
 export const inEffectToday = (): Prisma.membersWhereInput => {
   const today = clock.today();
   return {
@@ -27,9 +38,12 @@ export const startNewCard = async (
     return;
   }
 
+  // A rejected request leaves its undated card as the latest one, so the
+  // window comes from the latest issued card.
   const daysBefore = rule.startsDaysBeforeEndDate;
-  if (daysBefore !== undefined && oldCard.end_date) {
-    const opens = addDays(oldCard.end_date, -daysBefore);
+  const endsOn = (await latestIssuedCard(tx, userId))?.end_date;
+  if (daysBefore !== undefined && endsOn) {
+    const opens = addDays(endsOn, -daysBefore);
     if (clock.today() < opens) {
       throw new ForbiddenException(
         `a request of type ${requestType} can be started only from ${isoDate(opens)}, ${daysBefore} days before the card's end date`,

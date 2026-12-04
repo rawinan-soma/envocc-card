@@ -1,6 +1,6 @@
 # API changes for the frontend
 
-Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup), up to `ef036a9`.
+Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
 
 - Every path below is under the global prefix `/envocc-card/api/v2`.
 - Auth is cookie-based: admins send `Authentication_Admin`, users send `Authentication_User`. Both are set by the login endpoints.
@@ -20,6 +20,7 @@ Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup), up to `ef03
   8. [Admin file routes are limited to the admin's organization](#8-admin-file-routes-are-limited-to-the-admins-organization)
 - [New endpoints](#new-endpoints)
   - [`POST admins/users/:userId/requests/revert`](#post-adminsusersuseridrequestsrevert)
+  - [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject)
   - [`GET admins/users/all`](#get-adminsusersall)
   - [`GET admins/users/:userId/requests/form`](#get-adminsusersuseridrequestsform)
   - [`GET admins/users/:userId/requests/exp`](#get-adminsusersuseridrequestsexp)
@@ -291,6 +292,58 @@ A revert to 0 has no `delete_files`, because it always deletes everything:
 | 404 | `user not found` | |
 
 Each Revert runs in one database transaction, so if it fails nothing changes. Files on disk are deleted only after it commits.
+
+### `POST admins/users/:userId/requests/reject`
+
+Issue #63. Ends a request for a new card (Request Types 2–11) early with a **Reject request**, and sends the user to Request Status 16. Use it when the request should not go on where it is, for example when the user picked the wrong organization. The user then starts a new request themselves from 16. See `docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md`.
+
+**Who can call it:** admins of a **UNIT**, **DEPARTMENT** or **MINISTRY** organization, for users in their own organization or one below it.
+
+**When:** only while the user's request is at status **1**, **4** or **6**. From 7 on, use a Revert instead.
+
+The reject adds a status-16 entry with the `request_type` of the user's current request, the admin as `approver`, and the `description`. It deletes no files and does not bring back anything deleted when the request started. The user sends their government card and photo again with the next request.
+
+**Request**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `current_status` | number | yes | Must equal the user's latest status, or the request fails with 400. |
+| `description` | string | no | The reason. Stored on the new status entry. |
+
+```http
+POST /envocc-card/api/v2/admins/users/42/requests/reject
+Cookie: Authentication_Admin=<token>
+Content-Type: application/json
+
+{ "current_status": 4, "description": "เลือกหน่วยงานผิด กรุณายื่นคำขอใหม่" }
+```
+
+**Response**: the new status entry.
+
+```json
+201 Created
+{
+  "id": 412,
+  "userId": 42,
+  "request_status": 16,
+  "request_type": 11,
+  "approver": 7,
+  "description": "เลือกหน่วยงานผิด กรุณายื่นคำขอใหม่",
+  "date_update": "2026-12-04T03:21:45.112Z"
+}
+```
+
+**Errors.** Nothing changes when the reject is refused.
+
+| Status | `message` | When |
+|---|---|---|
+| 400 | `the user's request status has changed since you loaded it: reload and try again` | `current_status` isn't the user's latest status, for example if another admin moved the user first. |
+| 400 | `a request can be rejected only at request status 1, 4 or 6` | The user is at any other status. |
+| 400 | `only a request for a new card (Request Types 2–11) can be rejected` | The user's request is a first-card request (Request Type 1). Use a Revert instead. |
+| 400 | an array of validation messages | The body is invalid, for example `current_status` is missing. |
+| 403 | `only UNIT, DEPARTMENT or MINISTRY admins can reject a request` | The admin's organization is a REGION or PROVINCE. |
+| 403 | `user is outside your organization` | The user isn't in the admin's organization or one below it. |
+| 404 | `user not found` | |
 
 ### `GET admins/users/all`
 

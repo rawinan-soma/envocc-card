@@ -3,8 +3,8 @@ import {
   Logger,
   BadRequestException,
   ForbiddenException,
+  HttpException,
   InternalServerErrorException,
-  NotFoundException,
 } from '@nestjs/common';
 import { OrgLevel, Prisma } from '@prisma/client';
 
@@ -12,10 +12,16 @@ import { PrismaService } from 'prisma/prisma.service';
 import { StatusCreateDto } from './dto/status-create.dto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { RevertStatusDto } from './dto/revert-status.dto';
+import { RejectRequestDto } from './dto/reject-request.dto';
 import { FilesService } from 'src/files/files.service';
 import { assertUserInOrg } from 'src/organizations/user-org-scope';
 import { addStatusEntry, latestStatusEntry, lockUser } from './status-history';
-import { adminUpdateRefusal, isRevert } from './request-statuses';
+import {
+  adminUpdateRefusal,
+  isRevert,
+  CARD_CANCELLED,
+  rejectRefusal,
+} from './request-statuses';
 import { FIRST_CARD } from './request-types';
 import { issueCard, latestCard } from 'src/members/cards';
 
@@ -26,6 +32,33 @@ const REVERT_TO_0_FILES = [
   'reqFile',
   'policeReport',
 ] as const;
+
+interface AdminScopePolicy {
+  levels: readonly OrgLevel[];
+  refusal: string;
+}
+
+const REVERT_POLICY: AdminScopePolicy = {
+  levels: [OrgLevel.DEPARTMENT, OrgLevel.MINISTRY],
+  refusal: 'only DEPARTMENT or MINISTRY admins can revert',
+};
+
+const REJECT_POLICY: AdminScopePolicy = {
+  levels: [OrgLevel.UNIT, OrgLevel.DEPARTMENT, OrgLevel.MINISTRY],
+  refusal: 'only UNIT, DEPARTMENT or MINISTRY admins can reject a request',
+};
+
+// Revert and Reject request answer their own HTTP errors as they are and any
+// database or unexpected error with a generic one.
+const adminActionError = (err: unknown) => {
+  if (err instanceof HttpException) {
+    return err;
+  }
+  if (err instanceof PrismaClientKnownRequestError) {
+    return new BadRequestException('bad request by user');
+  }
+  return new InternalServerErrorException('something went wrong');
+};
 
 @Injectable()
 export class RequestService {
@@ -108,7 +141,7 @@ export class RequestService {
       const { entry, filesToDelete } = await this.prisma.$transaction(
         async (tx) => {
           await lockUser(tx, userId);
-          await this.checkCanRevert(tx, adminId, userId);
+          await this.checkAdminScope(tx, adminId, userId, REVERT_POLICY);
 
           const current = await latestStatusEntry(tx, userId);
 
@@ -190,42 +223,71 @@ export class RequestService {
 
       await this.filesService.deleteFilesFromDisk(filesToDelete);
       return entry;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(err);
-      if (
-        err instanceof BadRequestException ||
-        err instanceof ForbiddenException ||
-        err instanceof NotFoundException
-      ) {
-        throw err;
-      } else if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else {
-        throw new InternalServerErrorException('something went wrong');
-      }
+      throw adminActionError(err);
     }
   }
 
-  // Only DEPARTMENT and MINISTRY admins may Revert, and only users in their
-  // own organization or one below it.
-  private async checkCanRevert(
+  // A Reject request (see CONTEXT.md and
+  // docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md):
+  // the user goes to 16 and starts again. No files and no members row change.
+  async rejectRequest(
+    userId: number,
+    reject: RejectRequestDto,
+    adminId: number,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await lockUser(tx, userId);
+        await this.checkAdminScope(tx, adminId, userId, REJECT_POLICY);
+
+        const current = await latestStatusEntry(tx, userId);
+        if (current?.request_status !== reject.current_status) {
+          throw new BadRequestException(
+            "the user's request status has changed since you loaded it: reload and try again",
+          );
+        }
+
+        const refusal = rejectRefusal(
+          current.request_status,
+          current.request_type,
+        );
+        if (refusal) {
+          throw new BadRequestException(refusal);
+        }
+
+        const { entry } = await addStatusEntry(tx, {
+          userId,
+          status: CARD_CANCELLED,
+          requestType: current.request_type,
+          approver: adminId,
+          description: reject.description,
+          from: current.request_status,
+        });
+        return entry;
+      });
+    } catch (err: unknown) {
+      this.logger.error(err);
+      throw adminActionError(err);
+    }
+  }
+
+  // The admin's organization must be at one of the policy's levels and hold
+  // the user, directly or below it.
+  private async checkAdminScope(
     tx: Prisma.TransactionClient,
     adminId: number,
     userId: number,
+    { levels, refusal }: AdminScopePolicy,
   ) {
     const admin = await tx.admins.findUnique({
       where: { id: adminId },
       select: { organization: { select: { id: true, level: true } } },
     });
 
-    const level = admin?.organization.level;
-    if (
-      !admin ||
-      (level !== OrgLevel.DEPARTMENT && level !== OrgLevel.MINISTRY)
-    ) {
-      throw new ForbiddenException(
-        'only DEPARTMENT or MINISTRY admins can revert',
-      );
+    if (!admin || !levels.includes(admin.organization.level)) {
+      throw new ForbiddenException(refusal);
     }
 
     await assertUserInOrg(tx, admin.organization.id, userId);
