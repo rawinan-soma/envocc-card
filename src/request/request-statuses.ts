@@ -74,6 +74,11 @@ export const adminUpdateRefusal = (from: number, to: number) => {
   if (to === from) {
     return `user's already in this status`;
   }
+  // Only a card can be cancelled here; ending a request early is a Reject
+  // request, with its own checks.
+  if (to === CARD_CANCELLED && from !== 15) {
+    return 'only a card at 15 can be moved to 16 here: to end a request early use POST admins/users/:userId/requests/reject';
+  }
   if (rule.revertFrom && to < from) {
     return `moving back to ${to} is a revert: use POST admins/users/:userId/requests/revert`;
   }

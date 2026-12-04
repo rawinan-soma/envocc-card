@@ -70,6 +70,23 @@ describe('Status updates outside Revert', () => {
       },
     );
 
+    it.each([0, 1, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14])(
+      'rejects %i → 16 with 400 pointing to the Reject request route',
+      async (from) => {
+        const history = [...historyEndingAt(from), from];
+        const user = await world.createUser({ history });
+
+        const res = await update(user, from, 16);
+
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({
+          message:
+            'only a card at 15 can be moved to 16 here: to end a request early use POST admins/users/:userId/requests/reject',
+        });
+        expect(await world.historyOf(user)).toEqual(history);
+      },
+    );
+
     it.each([
       [1, 4],
       [4, 6],
