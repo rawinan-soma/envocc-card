@@ -563,6 +563,35 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
       expect(cards[1].member_no).toBe(given);
     });
 
+    it("gives the next request the Old card's Member Number, not the one a rejected type 11 request got at step 7", async () => {
+      const user = await world.createUser({ history: [...ISSUED, 16] });
+      const oldCard = await world.giveMember(user, {
+        qrcode: '10001000',
+        is_active: false,
+      });
+      const admin = world.asAdmin(ADMIN.MINISTRY);
+      await toStep7(user);
+      expect((await chooseSigningMethod(user)).status).toBe(201);
+      const given = (await cardsOf(user))[1].member_no;
+      expect(given).not.toBe(oldCard.member_no);
+
+      const reverted = await admin
+        .post(`/admins/users/${user}/requests/revert`)
+        .send({ current_status: 8, target_status: 6, description: '' });
+      expect(reverted.status).toBe(201);
+      const rejected = await admin
+        .post(`/admins/users/${user}/requests/reject`)
+        .send({ current_status: 6 });
+      expect(rejected.status).toBe(201);
+      world.setToday('2031-01-15');
+
+      expect((await startRequest(user, 2, {})).status).toBe(201);
+
+      const cards = await cardsOf(user);
+      expect(cards).toHaveLength(3);
+      expect(cards[2].member_no).toBe(oldCard.member_no);
+    });
+
     it.each([3, 4, 5, 6, 7, 8, 9, 10])(
       "issues a type %i card with the Old card's Member Number",
       async (requestType) => {

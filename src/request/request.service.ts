@@ -240,7 +240,8 @@ export class RequestService {
 
   // A Reject request (see CONTEXT.md and
   // docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md):
-  // the user goes to 16 and starts again. No files and no members row change.
+  // the user goes to 16 and starts again. No files change. Every card of the
+  // user stops being valid, including an Old card a type 2 request kept.
   async rejectRequest(
     userId: number,
     reject: RejectRequestDto,
@@ -263,6 +264,11 @@ export class RequestService {
         if (refusal) {
           throw new BadRequestException(refusal);
         }
+
+        await tx.members.updateMany({
+          where: { userId },
+          data: { is_active: false },
+        });
 
         const { entry } = await addStatusEntry(tx, {
           userId,

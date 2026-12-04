@@ -43,7 +43,7 @@ Why a user is asking for a card: first card (1), expired (2), lost (3), destroye
 _Avoid_: status (สถานะ), reason
 
 **Old card**:
-The card a user already holds when they start a request of types 2–11. For type 2 started while the card is issued (15) it stays valid until its end date. For every other type, and for any request started from a cancelled card (16), it stops being valid as soon as the request starts. A Reject request does not bring it back.
+The card a user already holds when they start a request of types 2–11. For type 2 started while the card is issued (15) it stays valid until its end date. For every other type, and for any request started from a cancelled card (16), it stops being valid as soon as the request starts. A Reject request ends it too, when a type 2 request kept it valid, and never brings it back.
 
 **Approval date**:
 The date an admin picks at Request Status 8 or 11. The card is valid from it for 5 years, whatever the Request Type. For a type 2 request whose Old card has not yet expired, it must be no earlier than the day after the Old card's end date, so the two cards never overlap.
@@ -60,7 +60,7 @@ _Avoid_: rollback, undo, send back
 A full reset: the user becomes unapproved again, and their Status History and everything uploaded for their request are deleted, as if they had just registered. Only a first-card request (Request Type 1) can be Reverted to 0: a user who already holds a card never goes back to unapproved. A request of types 2–11 can be ended early only by a Reject request; otherwise, when something is wrong with it, an admin Reverts it to 1, 6 or 7 and it carries on until the card is issued.
 
 **Reject request**:
-An admin ending a request of types 2–11 before it reaches Request Status 7, sending the user to 16. Any admin at UNIT level or above whose organization holds the user, directly or below it, may do it at Request Status 1, 4 or 6. It is for a request that should not go on where it is, typically one whose user picked the wrong organization when starting it. The user then starts a new request themselves. Nothing deleted when the rejected request started comes back.
+An admin ending a request of types 2–11 before it reaches Request Status 7, sending the user to 16. Any admin at UNIT level or above whose organization holds the user, directly or below it, may do it at Request Status 1, 4 or 6. It is for a request that should not go on where it is, typically one whose user picked the wrong organization when starting it. Every card of the user stops being valid. The user then starts a new request themselves, which keeps the Member Number of their latest issued card. Nothing deleted when the rejected request started comes back.
 _Avoid_: cancel request (16 is Card cancelled), withdraw
 
 **Replace photo**:

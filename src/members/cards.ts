@@ -58,10 +58,13 @@ export const startNewCard = async (
     });
   }
 
+  // A rejected type 11 request may hold a number no issued card carried, so
+  // the number comes from the latest issued card.
+  const issued = await latestIssuedCard(tx, userId);
   await tx.members.create({
     data: {
       userId,
-      member_no: oldCard.member_no,
+      member_no: (issued ?? oldCard).member_no,
       qrcode: oldCard.qrcode,
       qrcode_pass: oldCard.qrcode_pass,
       signatureId: oldCard.signatureId,

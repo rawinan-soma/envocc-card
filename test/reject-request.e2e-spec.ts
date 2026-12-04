@@ -151,7 +151,38 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
       expect(await world.historyOf(user)).toEqual([...before, 16]);
     });
 
-    it('deletes no file and leaves the members rows as they are', async () => {
+    it('sets an Old card that a type 2 request kept not valid, and Revert to 15 stays refused', async () => {
+      const user = await world.createUser({ history: ISSUED });
+      await world.giveMember(user, { member_no: 8, qrcode: '22223333' });
+      world.setToday('2031-01-15');
+      const qr = () =>
+        world.anonymous().get('/common/qrcode?qrcode_number=22223333');
+      const started = await world
+        .asUser(user)
+        .post('/users/me/card?requestType=2')
+        .send({});
+      expect(started.status).toBe(201);
+      expect((await qr()).status).toBe(200);
+
+      const res = await reject(user, { current_status: 1 });
+
+      expect(res.status).toBe(201);
+      expect(
+        (await membersOf(user)).map((m) => [m.member_no, m.is_active]),
+      ).toEqual([
+        [8, false],
+        [8, false],
+      ]);
+      expect((await qr()).status).toBe(400);
+      const reverted = await world
+        .asAdmin(ADMIN.MINISTRY)
+        .post(`/admins/users/${user}/requests/revert`)
+        .send({ current_status: 16, target_status: 15 });
+      expect(reverted.status).toBe(400);
+      expect((await world.historyOf(user)).at(-1)).toBe(16);
+    });
+
+    it('deletes no file and sets every card of the user not valid', async () => {
       const user = await inRequest(4, 3);
       const files = await Promise.all(
         (
@@ -169,7 +200,9 @@ describe('Reject request (POST admins/users/:userId/requests/reject)', () => {
       }
       expect(await world.filesOf(user, 'photo')).toEqual([{ url: files[0] }]);
       expect(await world.filesOf(user, 'govcard')).toEqual([{ url: files[1] }]);
-      expect(await membersOf(user)).toEqual(members);
+      expect(await membersOf(user)).toEqual(
+        members.map((m) => ({ ...m, is_active: false })),
+      );
     });
   });
 

@@ -316,7 +316,7 @@ Issue #63. Ends a request for a new card (Request Types 2–11) early with a **R
 
 **When:** only while the user's request is at status **1**, **4** or **6**. From 7 on, use a Revert instead.
 
-The reject adds a status-16 entry with the `request_type` of the user's current request, the admin as `approver`, and the `description`. It deletes no files and does not bring back anything deleted when the request started. The user sends their government card and photo again with the next request.
+The reject adds a status-16 entry with the `request_type` of the user's current request, the admin as `approver`, and the `description`. It sets every card of the user not valid (`is_active: false`). Only a type 2 request started from 15 still had a valid Old card, and that card stops verifying. It deletes no files and does not bring back anything deleted when the request started. The user sends their government card and photo again with the next request. That request keeps the Member Number of the user's latest issued card, so a number a rejected type 11 request got at step 7 is not used.
 
 **Request**
 
