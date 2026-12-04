@@ -53,7 +53,7 @@ The record of every Request Status a user has been in, with who moved them and w
 _Avoid_: request log, requests
 
 **Revert**:
-A DEPARTMENT or MINISTRY admin sending a user's card request, within their own organization, back to an earlier Request Status. Only these moves are Reverts: any status before 7 → 0; any status before 15 → 1; 7–14 → 6; 8–14 → 7; 16 → 15.
+A DEPARTMENT or MINISTRY admin sending a user's card request, within their own organization, back to an earlier Request Status. Only these moves are Reverts: any status before 7 → 0; any status before 15 → 1; 7–14 → 6; 8–14 → 7; 16 → 15. A 16 → 15 Revert is only for a card an admin cancelled (15 → 16): a user put at 16 by a Reject request cannot be Reverted to 15.
 _Avoid_: rollback, undo, send back
 
 **Revert to 0**:

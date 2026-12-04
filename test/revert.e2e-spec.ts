@@ -424,5 +424,34 @@ describe('Revert (POST admins/users/:userId/requests/revert)', () => {
         .get('/common/qrcode?qrcode_number=33334444');
       expect(qr.status).toBe(200);
     });
+
+    it.each([1, 4, 6])(
+      'refuses with 400 and changes nothing after a Reject request at %i',
+      async (status) => {
+        const user = await world.createUser({
+          requestType: 3,
+          history: [...ISSUED, ...[1, 4, 6].filter((s) => s <= status)],
+        });
+        const rejected = await world
+          .asAdmin(ADMIN.UNIT)
+          .post(`/admins/users/${user}/requests/reject`)
+          .send({ current_status: status });
+        expect(rejected.status).toBe(201);
+        const before = await world.historyOf(user);
+
+        const res = await revert(user, {
+          current_status: 16,
+          target_status: 15,
+        });
+
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({
+          message:
+            'this request was rejected, so it cannot be reverted to 15: the user starts a new request instead',
+        });
+        expect(await world.historyOf(user)).toEqual(before);
+        expect(before.at(-1)).toBe(16);
+      },
+    );
   });
 });

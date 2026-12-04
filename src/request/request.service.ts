@@ -15,7 +15,12 @@ import { RevertStatusDto } from './dto/revert-status.dto';
 import { RejectRequestDto } from './dto/reject-request.dto';
 import { FilesService } from 'src/files/files.service';
 import { assertUserInOrg } from 'src/organizations/user-org-scope';
-import { addStatusEntry, latestStatusEntry, lockUser } from './status-history';
+import {
+  addStatusEntry,
+  latestStatusEntry,
+  lockUser,
+  previousStatusEntry,
+} from './status-history';
 import {
   adminUpdateRefusal,
   isRevert,
@@ -164,6 +169,18 @@ export class RequestService {
             throw new BadRequestException(
               'only a first-card request (Request Type 1) can be reverted to 0',
             );
+          }
+
+          // A 16 not reached from 15 came from a Reject request, and its Old
+          // card is gone: see
+          // docs/adr/0004-a-request-for-a-new-card-can-be-rejected-back-to-16.md
+          if (revert.target_status === 15) {
+            const previous = await previousStatusEntry(tx, userId);
+            if (previous?.request_status !== 15) {
+              throw new BadRequestException(
+                'this request was rejected, so it cannot be reverted to 15: the user starts a new request instead',
+              );
+            }
           }
 
           const filesToDelete: string[] = [];

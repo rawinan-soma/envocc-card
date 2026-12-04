@@ -33,6 +33,19 @@ export const latestStatusEntry = (
     orderBy: { date_update: 'desc' },
   });
 
+// The entry before the user's most recent one, or null when there is none.
+export const previousStatusEntry = async (
+  db: Prisma.TransactionClient,
+  userId: number,
+) => {
+  const [, previous] = await db.requests.findMany({
+    where: { userId },
+    orderBy: [{ date_update: 'desc' }, { id: 'desc' }],
+    take: 2,
+  });
+  return previous ?? null;
+};
+
 // The one place a new Request Status is written to a user's Status History.
 // It takes the user lock itself, so pass a transaction client or the lock ends
 // with that statement. A caller that already holds the lock pays nothing.
