@@ -23,6 +23,12 @@ export const lockUser = (tx: Prisma.TransactionClient, userId: number) =>
     unknown[]
   >`SELECT 1 FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
 
+// Entries written in one transaction share a date_update; id breaks the tie.
+const NEWEST_FIRST: Prisma.requestsOrderByWithRelationInput[] = [
+  { date_update: 'desc' },
+  { id: 'desc' },
+];
+
 // The user's Request Status is whatever their most recent entry says.
 export const latestStatusEntry = (
   db: Prisma.TransactionClient,
@@ -30,7 +36,7 @@ export const latestStatusEntry = (
 ) =>
   db.requests.findFirst({
     where: { userId },
-    orderBy: { date_update: 'desc' },
+    orderBy: NEWEST_FIRST,
   });
 
 // The entry before the user's most recent one, or null when there is none.
@@ -40,7 +46,7 @@ export const previousStatusEntry = async (
 ) => {
   const [, previous] = await db.requests.findMany({
     where: { userId },
-    orderBy: [{ date_update: 'desc' }, { id: 'desc' }],
+    orderBy: NEWEST_FIRST,
     take: 2,
   });
   return previous ?? null;

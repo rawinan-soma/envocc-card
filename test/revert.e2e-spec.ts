@@ -6,6 +6,7 @@ import {
 } from './support/card-request-world';
 
 const ISSUED = [0, 1, 3, 4, 7, 8, 9, 10, 11, 12, 13, 15];
+const REJECTABLE = [1, 4, 6];
 
 describe('Revert (POST admins/users/:userId/requests/revert)', () => {
   let world: CardRequestWorld;
@@ -425,12 +426,17 @@ describe('Revert (POST admins/users/:userId/requests/revert)', () => {
       expect(qr.status).toBe(200);
     });
 
-    it.each([1, 4, 6])(
+    it.each(REJECTABLE)(
       'refuses with 400 and changes nothing after a Reject request at %i',
       async (status) => {
         const user = await world.createUser({
           requestType: 3,
-          history: [...ISSUED, ...[1, 4, 6].filter((s) => s <= status)],
+          history: [...ISSUED, ...REJECTABLE.filter((s) => s <= status)],
+        });
+        await world.giveMember(user, {
+          member_no: 4,
+          qrcode: '44445555',
+          is_active: false,
         });
         const rejected = await world
           .asAdmin(ADMIN.UNIT)
@@ -447,10 +453,17 @@ describe('Revert (POST admins/users/:userId/requests/revert)', () => {
         expect(res.status).toBe(400);
         expect(res.body).toMatchObject({
           message:
-            'this request was rejected, so it cannot be reverted to 15: the user starts a new request instead',
+            'only a card cancelled from 15 can be reverted to 15: this user reached 16 another way, such as a Reject request, so they start a new request instead',
         });
         expect(await world.historyOf(user)).toEqual(before);
         expect(before.at(-1)).toBe(16);
+        expect(
+          await world.prisma.members.findFirst({ where: { userId: user } }),
+        ).toMatchObject({ is_active: false });
+        const qr = await world
+          .anonymous()
+          .get('/common/qrcode?qrcode_number=44445555');
+        expect(qr.status).toBe(400);
       },
     );
   });

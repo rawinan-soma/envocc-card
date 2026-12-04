@@ -178,7 +178,7 @@ export class RequestService {
             const previous = await previousStatusEntry(tx, userId);
             if (previous?.request_status !== 15) {
               throw new BadRequestException(
-                'this request was rejected, so it cannot be reverted to 15: the user starts a new request instead',
+                'only a card cancelled from 15 can be reverted to 15: this user reached 16 another way, such as a Reject request, so they start a new request instead',
               );
             }
           }
