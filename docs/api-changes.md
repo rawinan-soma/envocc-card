@@ -586,9 +586,9 @@ Content-Type: application/json
 { "user": { "position_lvId": 3 } }
 ```
 
-- **When:** only while the user's current request status is **15** (card issued) or **16** (card cancelled), and type 11 only at **16**: see [Change of organization (type 11)](#change-of-organization-type-11). Before, it was accepted at any status.
+- **When:** only while the user's current request status is **15** (card issued) or **16** (card cancelled), for every type. Type 11 also needs a new organization: see [Change of organization (type 11)](#change-of-organization-type-11). Before, it was accepted at any status.
 - **Body:** `user` (the user's details) and `experiences` (items added to the user's experiences) are both optional. They are saved in the same transaction as the new status: either the request starts and they are saved, or nothing is saved. Before, `user` was required (`400 invalid user input`) and sending `experiences` failed with 500.
-- **`user`** takes the same fields as [`PATCH users/me`](#personal-data-only-at-request-status-0-1-or-6): `user.orgId` moves the user to that organization, and an `orgId` that is not an organization answers `400 organization not found` and starts nothing. A `password` sent is ignored. Before, `orgId` answered 500 and a `password` was saved as sent, unhashed.
+- **`user`** takes the same fields as [`PATCH users/me`](#personal-data-only-at-request-status-0-1-or-6): `user.orgId` moves the user to that organization, for any Request Type, and an `orgId` that is not an organization answers `400 organization not found` and starts nothing. A `password` sent is ignored. Before, `orgId` answered 500 and a `password` was saved as sent, unhashed.
 - **`experiences`** items get `exp_years`, the whole years from `exp_fdate` to `exp_ldate`, as when registering or with `POST users/me/experiences`. Before, it was saved empty (`null`).
 - **Response:** `201` with an empty body. The user is now at status 1. The new Status History entry has the `request_type` given and no `approver` (it used to carry the user's own id in that admin field).
 - **Two requests sent at once** start one request. The other answers 403.
@@ -602,7 +602,7 @@ Content-Type: application/json
 | 400 | `Validation failed (numeric string is expected)` | `requestType` is missing or not a number. |
 | 400 | `bad request by user` | A `user` field names a row that does not exist, for example an unknown `positionId`. Nothing is saved and no request starts. Before, it answered 500. |
 | 403 | `a new card can be requested only at request status 15 or 16` | The user is at any other status, or has no status history. |
-| 403 | `a new card can be requested only at request status 16` | `requestType` is 11 and the user is at any other status, 15 included. |
+| 400 | `a change of organization needs an organization other than your current one` | `requestType` is 11 and the body has no `user.orgId`, a `null` one, or the user's current organization. Nothing is saved and no file is deleted. |
 
 Once started, the request walks the same statuses to 15 as a first-card request, and every Status History entry it adds carries its `request_type`, whichever route writes it. Before, the entries written by `POST admins/members` (signing method) and `PATCH admins/members/:userId/activate` (approval date) always had `request_type` 1.
 
@@ -615,7 +615,7 @@ Issue #55. The card a user holds when they start a request for a new card is the
 | Request Type | The Old card while the request runs |
 |---|---|
 | 2 (expired) | Stays valid when the request starts from **15**. Started from **16** (card cancelled), it stays not valid, as for every type. |
-| 3–11 | Stops being valid as soon as `POST users/me/card` succeeds (type 11 starts from a cancelled card, so it already was not). |
+| 3–11 | Stops being valid as soon as `POST users/me/card` succeeds. |
 
 Starting any request from **16** sets every card of the user not valid, whatever its type, even when the admin who cancelled it did not call `PATCH admins/members/:userId/deactivate`.
 
@@ -668,26 +668,20 @@ Example: the card ends on 1 Mar 2027. The request may start from 30 Jan 2027. Th
 
 Issue #56. A user who moves to another organization asks for a card with `POST users/me/card?requestType=11`.
 
-**Starting it.** Accepted only at request status **16** (card cancelled). At 15 it answers:
+**Starting it.** Issue #61. Accepted at request status **15** (card issued) or **16** (card cancelled), as for types 2–10. The old organization does not have to cancel the card first. Before, type 11 was accepted only at 16, and at 15 it answered `403 a new card can be requested only at request status 16`.
+
+The body must move the user to another organization: `user.orgId` must name an organization other than the user's current one. Without `user.orgId`, with `null`, or with the current organization, it answers the following and changes nothing (no status entry, no data change, no file deleted, and the Old card stays as it was):
 
 ```json
-403 Forbidden
+400 Bad Request
 {
-  "message": "a new card can be requested only at request status 16",
-  "error": "Forbidden",
-  "statusCode": 403
+  "message": "a change of organization needs an organization other than your current one",
+  "error": "Bad Request",
+  "statusCode": 400
 }
 ```
 
-The check reads the request status, not whether the card is set inactive. So the old organization's admin cancels the card first: `POST admins/users/requests/update` from 15 to 16, and `PATCH admins/members/:userId/deactivate` to stop the card being valid. When the old organization does not act, a Ministry admin may do the same. Both routes accept any admin for any user, whatever their organization, as before.
-
-```http
-POST /envocc-card/api/v2/admins/users/requests/update
-Cookie: Authentication_Admin=<token>
-Content-Type: application/json
-
-{ "user": 42, "current_status": 15, "next_status": 16, "request_type": 1, "description": "ย้ายสังกัด" }
-```
+Started from 15, the Old card stops being valid at once, as for types 3–10. The government card and photo are deleted, so the user sends them again.
 
 **The new organization.** The user sends their new organization as `user.orgId` in the body. The request then belongs to it: the new organization's admins see the user in `GET admins/users`, and the old organization's admins no longer do.
 
