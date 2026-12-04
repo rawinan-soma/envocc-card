@@ -1,0 +1,61 @@
+# Changelog
+
+การเปลี่ยนแปลงของ EnvOcc Card API เรียงจากใหม่ไปเก่า
+
+Changes to the EnvOcc Card API, newest first.
+
+## Unreleased
+
+### 2026-12-04 · [#71](https://github.com/rawinan-soma/envocc-card/pull/71)
+
+ปิด #60, #61, #62, #63, #64, #65
+
+**ภาษาไทย**
+
+เพิ่ม
+
+- แอดมินยกเลิกคำขอบัตรใหม่ที่ส่งผิดหน่วยงานได้แล้ว ด้วย `POST admins/users/:userId/requests/reject`
+- ใช้ได้กับคำขอประเภท 2–11 ขณะอยู่ที่สถานะ 1, 4 หรือ 6 เท่านั้น
+- แอดมินระดับ UNIT, DEPARTMENT หรือ MINISTRY ใช้ได้ กับผู้ใช้ในหน่วยงานของตนหรือหน่วยงานย่อย
+- ผู้ใช้กลับไปที่สถานะ 16 แล้วเริ่มคำขอใหม่เองได้
+- บัตรทุกใบของผู้ใช้หมดอายุการใช้งานทันที รวมถึงบัตรเดิมที่ยังใช้ได้อยู่
+- ผู้ใช้ต้องส่งบัตรข้าราชการและรูปถ่ายใหม่ ระบบไม่คืนไฟล์เดิมให้
+- คำขอถัดไปใช้เลขสมาชิกเดิมของบัตรใบล่าสุดที่ออกแล้ว
+
+เปลี่ยน
+
+- ผู้ใช้เลือกหน่วยงานตอนเริ่มคำขอบัตรใหม่ได้ทุกประเภท โดยส่ง `user.orgId` มากับ `POST users/me/card`
+- เมื่อเริ่มคำขอบัตรใหม่ (ประเภท 2–11) แล้ว ผู้ใช้เปลี่ยนหน่วยงานด้วย `PATCH users/me` ไม่ได้ ระบบตอบ 403 และไม่บันทึกอะไรเลย ข้อมูลอื่นยังแก้ได้ตามเดิม **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- คำขอย้ายหน่วยงาน (ประเภท 11) เริ่มได้ตั้งแต่สถานะ 15 แล้ว หน่วยงานเดิมไม่ต้องยกเลิกบัตรก่อน
+- คำขอประเภท 11 ต้องระบุหน่วยงานใหม่ที่ไม่ใช่หน่วยงานปัจจุบัน ถ้าไม่ระบุ ระบบตอบ 400 **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- `POST admins/users/requests/update` ย้ายผู้ใช้ไปสถานะ 16 ได้จากสถานะ 15 เท่านั้น จากสถานะอื่นระบบตอบ 400 ให้ใช้การยกเลิกคำขอแทน **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- ผู้ใช้ที่ถูกยกเลิกคำขอ ย้อนกลับจาก 16 ไป 15 ด้วย `POST admins/users/:userId/requests/revert` ไม่ได้ ระบบตอบ 400 ส่วนบัตรที่แอดมินยกเลิกจากสถานะ 15 ยังย้อนกลับได้ตามเดิม **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+
+แก้
+
+- หลังคำขอถูกยกเลิก คำขอบัตรหมดอายุ (ประเภท 2) เริ่มได้เฉพาะช่วงใกล้บัตรใบล่าสุดหมดอายุ เหมือนเดิม ก่อนหน้านี้เริ่มได้ทุกเวลา
+
+**English**
+
+Added
+
+- An admin can now end a request for a new card that was sent to the wrong organization, with `POST admins/users/:userId/requests/reject`.
+- It works only for request types 2–11 at status 1, 4, or 6.
+- UNIT, DEPARTMENT, and MINISTRY admins can use it for users in their organization or one below it.
+- The user goes back to status 16 and starts a new request themselves.
+- Every card the user holds stops being valid at once, including an old card that was still valid.
+- The user sends their government card and photo again. Earlier files are not restored.
+- The next request keeps the Member Number of the user's latest issued card.
+
+Changed
+
+- A user picks their organization when they start any request for a new card, by sending `user.orgId` with `POST users/me/card`.
+- Once a request for a new card (types 2–11) has started, the user cannot change their organization with `PATCH users/me`. It answers 403 and saves nothing. Other details stay editable. **(Breaking)**
+- A change of organization request (type 11) can now start at status 15. The old organization no longer has to cancel the card first.
+- A type 11 request must name a new organization other than the current one. Without it, the API answers 400. **(Breaking)**
+- `POST admins/users/requests/update` moves a user to status 16 only from 15. From any other status it answers 400 and points to the reject route. **(Breaking)**
+- After a rejected request, `POST admins/users/:userId/requests/revert` cannot move the user from 16 back to 15. It answers 400. A card an admin cancelled from 15 can still be reverted. **(Breaking)**
+
+Fixed
+
+- After a rejected request, an expired-card request (type 2) can again start only near the end of the latest card. Before, it could start at any time.
