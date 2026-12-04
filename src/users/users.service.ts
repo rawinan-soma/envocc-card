@@ -16,11 +16,7 @@ import {
   latestStatusEntry,
   lockUser,
 } from 'src/request/status-history';
-import {
-  editPersonalData,
-  refuseOrganizationChange,
-  toUserUpdate,
-} from './edit-personal-data';
+import { editPersonalData, toUserUpdate } from './edit-personal-data';
 import { expYears } from 'src/experiences/exp-years';
 import { REQUEST_TYPES, USER_STARTED_TYPES } from 'src/request/request-types';
 import { FilesService } from 'src/files/files.service';
@@ -517,13 +513,16 @@ export class UsersService {
 
   async updateUser(id: number, data: UserUpdateInternalDto) {
     try {
-      return await editPersonalData(this.prisma, id, async (tx, current) => {
-        await refuseOrganizationChange(tx, current, data.orgId);
-        return tx.users.update({
-          where: { id: id },
-          data: await toUserUpdate(tx, data),
-        });
-      });
+      return await editPersonalData(
+        this.prisma,
+        id,
+        async (tx) =>
+          tx.users.update({
+            where: { id: id },
+            data: await toUserUpdate(tx, data),
+          }),
+        data.orgId,
+      );
     } catch (err) {
       if (err instanceof HttpException) {
         throw err;

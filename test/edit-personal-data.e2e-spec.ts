@@ -1,3 +1,4 @@
+import { isNewCardRequest, REQUEST_TYPES } from 'src/request/request-types';
 import { addStatusEntry, lockUser } from 'src/request/status-history';
 import {
   ORG,
@@ -6,11 +7,16 @@ import {
 } from './support/card-request-world';
 
 const REFUSED = 'personal data can be edited only at request status 0, 1 or 6';
+const ORG_FIXED =
+  'the organization cannot be changed during a request for a new card';
 
 const historyAt = (status: number) => (status === 0 ? [0] : [0, status]);
 const ALL_STATUSES = Array.from({ length: 17 }, (_, i) => i);
 const EDITABLE = [0, 1, 6];
 const LOCKED = ALL_STATUSES.filter((s) => !EDITABLE.includes(s));
+const NEW_CARD_TYPES = Object.keys(REQUEST_TYPES)
+  .map(Number)
+  .filter(isNewCardRequest);
 
 const NEW_EXPERIENCE = {
   exp_fdate: '2020-01-01',
@@ -165,12 +171,9 @@ describe('Edit personal data (PATCH users/me and users/me/experiences)', () => {
     });
   });
 
-  describe.each([2, 11])(
+  describe.each(NEW_CARD_TYPES)(
     'during a request for a new card of type %i',
     (requestType) => {
-      const ORG_FIXED =
-        'the organization cannot be changed during a request for a new card';
-
       describe.each([1, 6])('at request status %i', (status) => {
         const newCardUser = () =>
           world.createUser({ history: [0, 1, 15, status], requestType });
@@ -187,6 +190,18 @@ describe('Edit personal data (PATCH users/me and users/me/experiences)', () => {
           expect(res.status).toBe(403);
           expect(res.body).toMatchObject({ message: ORG_FIXED });
           expect(await userOf(user)).toEqual(before);
+        });
+
+        it('refuses an orgId that is not an organization with 403, before looking it up', async () => {
+          const user = await newCardUser();
+
+          const res = await world
+            .asUser(user)
+            .patch('/users/me')
+            .send({ orgId: 999 });
+
+          expect(res.status).toBe(403);
+          expect(res.body).toMatchObject({ message: ORG_FIXED });
         });
 
         it('saves an edit that sends the organization the user already has', async () => {
