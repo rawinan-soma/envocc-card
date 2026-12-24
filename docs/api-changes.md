@@ -627,6 +627,10 @@ The stored `gov_card_files` and `exp_files` rows have no admin, so `GET users/me
 
 ## Other behaviour changes
 
+### Status updates no longer take `request_type`
+
+`POST admins/users/requests/update` and `POST users/me/requests` no longer need `request_type` in the body. It was required but never used: the new Status History entry takes the Request Type of the user's latest entry. A client that still sends it gets the same result, because the API ignores the field.
+
 ### Starting a request for a new card (`POST users/me/card`)
 
 Issue #50. A card holder starts a request for a new card and gives the reason, the **Request Type**, as `?requestType=`:

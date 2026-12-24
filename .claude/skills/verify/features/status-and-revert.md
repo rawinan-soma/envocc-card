@@ -13,7 +13,7 @@ Admins move a card request forward through its Request Statuses (see the table i
 
 ## How to get to it (user POV)
 
-- An admin moves the request forward with `POST admins/users/requests/update` and body `{"user":<uid>,"current_status":N,"next_status":M,"request_type":T}`.
+- An admin moves the request forward with `POST admins/users/requests/update` and body `{"user":<uid>,"current_status":N,"next_status":M,"description":""}`.
 - An admin Reverts with `POST admins/users/<uid>/requests/revert` and body `{"current_status":N,"target_status":M,"delete_files":[...],"description":"..."}`.
 
 ## Driving it with api.sh
@@ -22,7 +22,7 @@ Preconditions:
 
 - A user at Request Status 4 after [document-upload.md](./document-upload.md), and `verify.admin` (org 4, DEPARTMENT) logged in as `admin`.
 
-- **Forward 4 → 7.** Run `$S/api.sh admin POST admins/users/requests/update -H 'Content-Type: application/json' -d '{"user":<uid>,"current_status":4,"next_status":7,"request_type":1,"description":""}'`. HTTP 201, and `GET users/me/requests/latest` as `user` shows `7`.
+- **Forward 4 → 7.** Run `$S/api.sh admin POST admins/users/requests/update -H 'Content-Type: application/json' -d '{"user":<uid>,"current_status":4,"next_status":7,"description":""}'`. HTTP 201, and `GET users/me/requests/latest` as `user` shows `7`.
 - **Stale status.** Repeat the same call. HTTP 400 with `user's status mismatched`.
 - **Back through update refused.** Run the update with `"current_status":7,"next_status":6`. HTTP 400 telling you to use `POST admins/users/:userId/requests/revert`.
 - **Revert to 6 and delete the photo.** Run `$S/api.sh admin POST admins/users/<uid>/requests/revert -H 'Content-Type: application/json' -d '{"current_status":7,"target_status":6,"delete_files":["photo"],"description":"photo blurry"}'`. HTTP 201. The user's latest status is then `6`, `db.sh 'select count(*) from photos where "userId"=<uid>'` gives `0`, the govcard row remains, and `assets.sh` no longer lists the photo file.
