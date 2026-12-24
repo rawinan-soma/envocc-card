@@ -1,4 +1,4 @@
-FROM oven/bun:1.1.29
+FROM oven/bun:1.3.0
 
 RUN apt-get update -y && \
   apt-get install -y openssl ca-certificates curl python3 make g++ && \
@@ -6,9 +6,9 @@ RUN apt-get update -y && \
 
 WORKDIR /app
 
-COPY package.json bun.lockb* ./
+COPY package.json bun.lock ./
 
-RUN bun install
+RUN bun install --frozen-lockfile
 
 COPY . .
 
