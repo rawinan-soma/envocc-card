@@ -47,7 +47,6 @@ describe('A request for a new card because the card expired (Request Type 2)', (
       user: userId,
       current_status,
       next_status,
-      request_type: 1,
       description: '',
     });
 

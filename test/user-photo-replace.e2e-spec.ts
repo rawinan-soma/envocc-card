@@ -175,7 +175,6 @@ describe('Replace photo (PUT users/me/photo)', () => {
         user,
         current_status: from,
         next_status: to,
-        request_type: 1,
         description: '',
       });
 

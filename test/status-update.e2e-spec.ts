@@ -21,7 +21,6 @@ describe('Status updates outside Revert', () => {
         user: userId,
         current_status: from,
         next_status: to,
-        request_type: 1,
         description: '',
       });
 

@@ -72,7 +72,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         user: userId,
         current_status,
         next_status,
-        request_type: 1,
         description: '',
       });
 
@@ -439,7 +438,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         user,
         current_status: 15,
         next_status: 16,
-        request_type: 1,
         description: 'ย้ายสังกัด',
       });
       const deactivated = await admin.patch(
@@ -515,7 +513,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
         user,
         current_status: 4,
         next_status: 7,
-        request_type: 1,
         description: '',
       });
       expect(checked.status).toBe(201);
@@ -795,7 +792,6 @@ describe('Starting a request for a new card (POST users/me/card)', () => {
           user: userId,
           current_status,
           next_status,
-          request_type: 1,
           description: '',
         });
 

@@ -12,9 +12,6 @@ export class StatusCreateDto {
   @IsNumber()
   next_status: number;
 
-  @IsNumber()
-  request_type: number;
-
   @IsString()
   description?: string;
 }

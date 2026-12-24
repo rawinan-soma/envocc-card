@@ -58,7 +58,6 @@ describe('The Old card while a request for a new card runs', () => {
         user: userId,
         current_status,
         next_status,
-        request_type: 1,
         description: '',
       });
     const steps: [string, () => Promise<{ status: number }>][] = [
