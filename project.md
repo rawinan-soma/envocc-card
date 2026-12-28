@@ -200,9 +200,9 @@ Card requests (`UserCardRequestController`, approved users only): `POST users/me
 ### `MembersModule`
 Admin: `GET admins/members/:userId` (the latest card, valid or not), `POST admins/members`, `PATCH admins/members/:userId/deactivate`, `PATCH admins/members/:userId/activate`.
 User: `PATCH users/me/members/qrcode` (set QR password), `GET users/me/envcard/qrcode` (the card in effect today).
-Common (**unguarded**): `GET common/qrcode?qrcode_number`, `POST common/qrcode/validate`, `GET common/qrcode/verify?token`, `GET common/members/:userId`.
+Common (**unguarded**): `GET common/qrcode?qrcode_number`, `POST common/qrcode/validate`, `GET common/qrcode/verify?token`, `GET common/members/:userId?token`.
 
-**QR verification flow:** the printed card carries an 8-digit `qrcode`; the holder sets a `qrcode_pass`. `validateQrCode` compares the password, mints an 8-digit `qrcode_token`, and enqueues a BullMQ `cleanup` job (`delete-qr-token`, 5-minute delay) that nulls the token. `verifyToken` exchanges the token for `user_id`. `getMemberByQrcode` returns only a card in effect today (valid, and `start_date` ≤ today ≤ `end_date`), and only while the user's latest request status is **15**, or while a type 2 request that left the Old card valid is running.
+**QR verification flow:** the printed card carries an 8-digit `qrcode`; the holder sets a `qrcode_pass`. `validateQrCode` compares the password, mints a random `qrcode_token`, and enqueues a BullMQ `cleanup` job (`delete-qr-token`, 5-minute delay) that nulls the token. `verifyToken` exchanges the token for `user_id`, and `getMemberByToken` (the public card page) returns the card only with the token of that holder. `getMemberByQrcode` returns only a card in effect today (valid, and `start_date` ≤ today ≤ `end_date`), and only while the user's latest request status is **15**, or while a type 2 request that left the Old card valid is running.
 
 ### `RequestModule`
 Admin: `POST admins/users/requests/update`, `POST admins/users/:userId/requests/revert`, `POST admins/users/:userId/requests/reject`.
@@ -281,7 +281,7 @@ The compose `api` service runs `prisma generate → nest build → prisma migrat
 - **`ExperiencesService.getAllExperience` returns exceptions instead of throwing them**, so `GET users/me/experiences` answers 200 with an error-shaped body when the user has no experiences. The other experience routes throw.
 - **`CleanupService` is unused.** It injects a queue named `cleanUp`, which no module registers. `MembersService` adds the QR cleanup job itself.
 - **Throttling is registered but never applied** — `ThrottlerModule.forRoot` is imported with no `APP_GUARD` provider, so no rate limiting is actually in effect.
-- **`ClassSerializerInterceptor` is global**, but no entity classes use `@Exclude`; password stripping is done manually via Prisma `omit`/`select` (and in a couple of places by assigning `password = ''` after comparison).
+- **`ClassSerializerInterceptor` is global**, but no entity classes use `@Exclude`; `PrismaService` leaves out the internal columns in `INTERNAL_COLUMNS` (passwords, refresh token hashes, QR password and token), so a query returns them only when it selects them by name.
 - `AdminSealController.getSealByIdHandler` / `AdminSignatureController.getSignatureByIdHandler` take `@Query()` without a key, so they receive the whole query object where a number is expected and answer 500.
 - `console.log` calls remain alongside the Nest `Logger` in `members.service.ts`.
 - `admins.role` and `users.role` are plain strings defaulting to `'admin'`/`'user'`; combined with the disabled roles guard, they are informational only.
