@@ -10,6 +10,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { JwtAccessStrategy } from 'src/admin-auth/jwt-access.strategy';
+import { AdminsController } from 'src/admins/admins.controller';
 import { AdminsService } from 'src/admins/admins.service';
 import { ExperiencesService } from 'src/experiences/experiences.service';
 import { FilesService } from 'src/files/files.service';
@@ -130,6 +131,7 @@ export const createCardRequestWorld = async () => {
 
     const moduleRef = await Test.createTestingModule({
       controllers: [
+        AdminsController,
         AdminRequestController,
         UserRequestController,
         AdminUserController,
@@ -150,7 +152,7 @@ export const createCardRequestWorld = async () => {
         AdminsService,
         ExperiencesService,
         MembersService,
-        { provide: PrismaService, useValue: db.prisma },
+        { provide: PrismaService, useValue: db.appPrisma },
         { provide: getQueueToken('cleanup'), useValue: { add: jest.fn() } },
         testConfig({ ACCESS_TOKEN_SECRET: ACCESS_SECRET }),
       ],
@@ -292,6 +294,7 @@ export const createCardRequestWorld = async () => {
     data: {
       member_no?: number;
       qrcode: string;
+      qrcode_pass?: string;
       is_active?: boolean;
       start_date?: Date;
       end_date?: Date;

@@ -29,12 +29,11 @@ import {
   photos,
   police_report_files,
   // seals,
-  Prisma,
   request_files,
 
   // members,
 } from '@prisma/client';
-import { PrismaService } from 'prisma/prisma.service';
+import { Db, PrismaService } from 'prisma/prisma.service';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { FileCreateDto } from './dto/file-create.dto';
 import { assertUserInAdminOrg } from 'src/organizations/user-org-scope';
@@ -377,7 +376,7 @@ export class FilesService {
     await this.deleteFilesFromDisk(replaced);
   }
 
-  private txModelMap(tx: Prisma.TransactionClient) {
+  private txModelMap(tx: Db) {
     return {
       envcard: tx.envocc_card_files,
       expfile: tx.exp_files,
@@ -392,7 +391,7 @@ export class FilesService {
   async txUploadFileForUser<T extends keyof FileModelMap>(
     model: T,
     data: FileCreateDto,
-    tx: Prisma.TransactionClient,
+    tx: Db,
   ) {
     try {
       const delegate = this.txModelMap(tx)[model] as {
@@ -419,7 +418,7 @@ export class FilesService {
   async txDeleteFilesForUser(
     models: readonly (keyof FileModelMap)[],
     userId: number,
-    tx: Prisma.TransactionClient,
+    tx: Db,
   ): Promise<string[]> {
     const paths: string[] = [];
     for (const model of models) {
@@ -440,7 +439,7 @@ export class FilesService {
   async txCountFilesForUser<T extends keyof FileModelMap>(
     model: T,
     userId: number,
-    tx: Prisma.TransactionClient,
+    tx: Db,
   ): Promise<number> {
     const delegate = this.txModelMap(tx)[model] as {
       count: (args: any) => Promise<number>;
