@@ -48,7 +48,7 @@ src/
   members/               # the card itself (member_no, QR, validity dates); card rules in cards.ts
   request/               # workflow: request-statuses.ts, request-types.ts, status-history.ts
   files/ common-documents/ seals/ signatures/
-  mail/ queue/           # nodemailer + BullMQ processors
+  mail/ queue/           # nodemailer + the BullMQ email processor
 test/                    # e2e and unit specs, run against a real PostgreSQL
 bruno/                   # Bruno collection, one request per route
 deploy/staging/          # staging Makefile and Compose overrides

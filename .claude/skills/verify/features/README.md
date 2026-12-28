@@ -13,7 +13,7 @@ This is the maintained source for verifying the user-facing behavior of the EnvO
 - Every call goes through `VERIFY_RUN=<id> $S/api.sh <actor> <METHOD> <path> [curl args]`. Actor names used in recipes: `anon` (no login), `admin` (department admin of org 4), `moph` (admin of org 1), `user` (the registered user).
 - Create accounts with [accounts.md](./accounts.md) first. Each recipe names which accounts it needs.
 - User ids come from responses or from the admin user list, never from guessing. A fresh database gives the first user id 1 and the first new admin id 13, but read them from the responses anyway.
-- Status moves go through routes: approve with `PATCH admins/users/validate/:id`, upload with `POST users/me/files`, admin steps with `POST admins/users/requests/update`, Reverts with `POST admins/users/:userId/requests/revert`, and Reject requests with `POST admins/users/:userId/requests/reject`.
+- Status moves go through routes: approve with `PATCH admins/users/validate/:id`, upload with `POST users/me/files`, admin steps with `POST admins/users/requests/update`, the user's own 12 → 13 with `POST users/me/requests`, Reverts with `POST admins/users/:userId/requests/revert`, and Reject requests with `POST admins/users/:userId/requests/reject`.
 
 ## Proof and skip reporting
 
@@ -33,4 +33,5 @@ Each feature file has an H1 title and one paragraph, then exactly these H2s in o
 - [Document upload](./document-upload.md): the user (or an admin for them) sends the government card, photo and experience form, which moves the request to Request Status 4.
 - [Status steps and Revert](./status-and-revert.md): admins move a request forward and Revert it, with the org, level and file-deletion rules.
 - [Request for a new card](./new-card-request.md): a user with an issued card starts another request (Request Types 2–11), and an admin can end it with a Reject request.
+- [Public card page](./public-card.md): a visitor scans the QR code, enters the QR password and reads the card with the token it gives.
 - [Admin user routes](./admin-user-routes.md): the org-scoped user list, the Ministry-only all-users list, and reading a user's request form.
