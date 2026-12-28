@@ -34,9 +34,8 @@ Preconditions:
 
 ## Gotchas
 
-- `bruno/User auth/Register.bru` is stale. Its body has no address fields (`house_number1`... `zip_code2`), so the API returns 400 for it. Use the body above.
 - User passwords must be 12-20 chars with upper, lower, digit and one of `@#$&*`. Admin passwords are not checked.
 - `work_number` is 9 digits for admins (`^0[0-9]{8}$`), while `private_number` is 10.
 - The admin register `positionId` is free text (a position name), but the user register `positionId` is a positions id.
 - The registration response carries no user id. Get it from the admin user list ([admin-user-routes.md](./admin-user-routes.md)) or from `db.sh`.
-- Registering the same username or email twice returns 400 `username or email alredy exists` (sic).
+- Registering the same username or email twice returns 400: `user already exists` for a user (the `cid` counts too), and `username or email alredy exists` (sic) for an admin.

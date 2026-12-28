@@ -1,0 +1,19 @@
+meta {
+  name: User experience form
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/admins/users/:userId/requests/exp
+  body: none
+  auth: none
+}
+
+params:path {
+  userId: 1
+}
+
+docs {
+  Admin login (cookie Authentication_Admin): run "Admin auth / Login" first. Same response as "User / Card request / Experience form", including `is_validate`. Only for users in the admin's organization or below (403 otherwise).
+}

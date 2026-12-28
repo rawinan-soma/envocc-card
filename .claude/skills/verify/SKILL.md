@@ -111,7 +111,7 @@ It saves `api.log` and then removes only this project's containers, volumes and 
 
 ## Where this differs from production
 
-- `Dockerfile.verify` uses `oven/bun:1.3.0` (the version in `mise.toml`) and `bun.lock`. The repo `Dockerfile` (`oven/bun:1.1.29`, Debian 11) fails at `apt-get install` because the Debian 11 security mirror returns 404, and it installs without a lockfile.
+- The image is built from `Dockerfile.verify`, which has the same steps as the repo `Dockerfile`: `oven/bun:1.3.0`, with dependencies from `bun.lock`.
 - Env values are dummies from `compose.verify.yml`. There is no SMTP, no ngrok or cloudflared, and nothing is published beyond loopback.
 
 ## Feature map

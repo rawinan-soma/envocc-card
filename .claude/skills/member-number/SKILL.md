@@ -56,9 +56,9 @@ Coverage record. The model mirrors these, and nothing else:
 
 | Model part (`spec/MemberNumber.tla`) | Code |
 |---|---|
-| `Start` | `AdminMemberController.createMemberHandler`, `src/members/admin-member.controller.ts` (POST admins/members: no status or org check) |
+| `Start` | `AdminMemberController.createMemberHandler`, `src/members/admin-member.controller.ts` (POST admins/members: no org check). Since the sync commit, `transactionCreateMember` also refuses a user who is not at Request Status 7. The model leaves that check out, so it allows more schedules than the code does |
 | `Lock`, `GiveUp` | `lockUser` in `src/request/status-history.ts` (SELECT ... FOR NO KEY UPDATE on the user's row), called at the top of `transactionCreateMember`. For a deleted user it returns no rows, and the transaction later fails on the `userId` foreign key |
-| `ReadExisting`, `Write`, `Commit` | `MembersService.transactionCreateMember`, `src/members/members.service.ts` (`existedMember`, then `members.update` for a user with a card, or `members.create` without `member_no`, then the end of `$transaction`) |
+| `ReadExisting`, `Write`, `Commit` | `MembersService.transactionCreateMember`, `src/members/members.service.ts` (`existedMember` from `latestCard`, then `members.update` for a user with a card, with `member_no` from `memberNumberAtStep7`, or `members.create` without `member_no`, then the end of `$transaction`) |
 | `seq` and the create branch of `Write` | `member_no Int? @default(autoincrement())` in `prisma/schema.prisma`, and the sequence in `prisma/migrations/20261119090000_member_no_sequence` |
 | `Delete` | `UsersService.deleteUserById`, `src/users/users.service.ts`, plus `onDelete: Cascade` on `members.user` in `prisma/schema.prisma` |
 | READ COMMITTED reads | no `isolationLevel` passed to any `$transaction` (`grep -rn isolationLevel src` is empty) |
@@ -71,7 +71,7 @@ git diff e8edfd9 -- src/members/members.service.ts src/members/admin-member.cont
   src/request/status-history.ts src/users/users.service.ts prisma/schema.prisma prisma/migrations
 ```
 
-If none of the changes touch the code in the coverage table, the model still holds and you can stop. Also check for any new code that writes `members.member_no` (`grep -rn "member_no" src prisma/seed.ts`). The model assumes the column default is the only source of new numbers.
+If none of the changes touch the code in the coverage table, the model still holds and you can stop. Also check for any new code that writes `members.member_no` (`grep -rn "member_no" src prisma/seed.ts`). The known writers are `startNewCard` and `memberNumberAtStep7` in `src/members/cards.ts`, described under "Limits of the fix". The model assumes the column default is the only source of new numbers.
 
 ## Keeping the model true to the code
 
@@ -92,7 +92,7 @@ Each model action is one Prisma statement. Keep it that way. When the code chang
 ## What it does not cover
 
 - Request Type 11 (a change of organization gets a new number, per CONTEXT.md). `memberNumberAtStep7` takes it from the sequence at step 7 (see "Limits of the fix"), outside the modeled actions.
-- The Status History entry written by `addStatusEntry` in the same transaction, statuses in general, and whether issuing is allowed at the user's current status (the route checks neither).
+- The Status History entry written by `addStatusEntry` in the same transaction, statuses in general, and whether issuing is allowed at the user's current status (`transactionCreateMember` allows it only at 7).
 - Rows written with an explicit `member_no` (imports, manual SQL), and numbers held by users deleted before the migration. See "Limits of the fix".
 - More than 2 admins, 3 users or 4 issues. A pass covers only that bound.
 - Several API instances, retries, and crashes between statements. A crash rolls back the transaction, so it has no effect here.

@@ -9,7 +9,7 @@
       "url": "https://github.com/rawinan-soma/envocc-card",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "b5a3abd7c79e9d27c56d03c1cce94ea65920cdff"
+      "revision": "5ae209e597cc0e68cac06f8424c8c1d3c145d5ae"
     },
     "views": [
       {
@@ -306,8 +306,8 @@
       "dot": "emerald",
       "title": "Domain modules",
       "items": [
-        "Request: append-only status log, 17 states (15 issued, 16 cancelled)",
-        "Members: issued card, 5-year validity, QR",
+        "Request: append-only status log, 14 statuses in use (15 issued, 16 cancelled)",
+        "Members: one row per card, 5-year validity, QR",
         "Organizations: MINISTRY → UNIT tree scopes admin data"
       ]
     },
@@ -317,16 +317,16 @@
       "items": [
         "Parallel admin and user Passport stacks",
         "Refresh tokens bcrypt-hashed on the row",
-        "Roles guard disabled; access = which JWT guard applies"
+        "Ministry, MOPH and approved-user guards read the database"
       ]
     },
     {
       "dot": "amber",
       "title": "Watch out",
       "items": [
-        "Schema edit has no migration yet",
-        "Throttler unapplied; admin file routes unguarded",
-        "Redis host hard-coded; in-memory pagination"
+        "Throttler registered but not applied",
+        "Redis host hard-coded as redis:6379",
+        "Admin and user lists paginate in memory"
       ]
     }
   ]
