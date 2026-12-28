@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { PrismaService } from 'prisma/prisma.service';
-import { $Enums } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+
+// Every read of an admin returns the same fields.
+const ADMIN_INCLUDE = {
+  organization: true,
+  position_lv: true,
+} as const satisfies Prisma.adminsInclude;
 
 @Injectable()
 export class AdminsService {
@@ -50,11 +56,7 @@ export class AdminsService {
 
       const admins = await this.prisma.admins.findMany({
         where: { organizationId: { in: ids } },
-        omit: { password: true },
-        include: {
-          organization: true,
-          position_lv: true,
-        },
+        include: ADMIN_INCLUDE,
         orderBy: { id: 'asc' },
       });
 
@@ -75,90 +77,23 @@ export class AdminsService {
     }
   }
 
-  async getAdminByUsername(username: string) {
-    try {
-      const admin = await this.prisma.admins.findFirst({
-        where: { username: username },
-      });
-
-      if (!admin) {
-        throw new NotFoundException('admin not found');
-      }
-      return admin;
-    } catch (err) {
-      this.logger.error(err);
-      if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else if (err instanceof NotFoundException) {
-        throw err;
-      } else {
-        throw new InternalServerErrorException('something went wrong');
-      }
-    }
+  getAdminByUsername(username: string) {
+    return this.findAdmin({ username });
   }
 
-  async getAdminByEmail(email: string) {
-    try {
-      const admin = await this.prisma.admins.findFirst({
-        where: { email: email },
-        omit: { password: true },
-      });
-
-      if (!admin) {
-        throw new NotFoundException('admin not found');
-      }
-
-      return admin;
-    } catch (err) {
-      this.logger.error(err);
-      if (err instanceof PrismaClientKnownRequestError) {
-        throw new BadRequestException('bad request by user');
-      } else if (err instanceof NotFoundException) {
-        throw err;
-      } else {
-        throw new InternalServerErrorException('something went wrong');
-      }
-    }
+  getAdminByEmail(email: string) {
+    return this.findAdmin({ email });
   }
 
-  async getAdminById(id: number) {
+  getAdminById(id: number) {
+    return this.findAdmin({ id });
+  }
+
+  private async findAdmin(where: Prisma.adminsWhereUniqueInput) {
     try {
-      const admin:
-        | ({
-            organization: {
-              id: number;
-              code: string;
-              name_th: string;
-              name_eng: string;
-              level: $Enums.OrgLevel;
-              parentId: number | null;
-              sealId: number;
-              signatureId: number;
-              provinceId: number | null;
-            };
-          } & {
-            role: string;
-            username: string;
-            pname: string;
-            fname: string;
-            lname: string;
-            private_number: string;
-            work_number: string;
-            email: string;
-            is_validate: boolean;
-            create_date: Date;
-            hashedRefreshToken: string | null;
-            id: number;
-            positionId: string;
-            positionLvId: number;
-            organizationId: number;
-          })
-        | null = await this.prisma.admins.findUnique({
-        where: { id: id },
-        omit: { password: true },
-        include: {
-          organization: true,
-        },
+      const admin = await this.prisma.admins.findUnique({
+        where,
+        include: ADMIN_INCLUDE,
       });
 
       if (!admin) {

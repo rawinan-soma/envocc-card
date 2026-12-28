@@ -1,17 +1,15 @@
+import { Db } from 'prisma/prisma.service';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { members, Prisma } from '@prisma/client';
 import { addDays, clock, isoDate } from 'src/common/clock';
 import { REQUEST_TYPES } from 'src/request/request-types';
 
-export const latestCard = (db: Prisma.TransactionClient, userId: number) =>
+export const latestCard = (db: Db, userId: number) =>
   db.members.findFirst({ where: { userId }, orderBy: { member_id: 'desc' } });
 
 // A request that has not reached its card yet has a card with no dates, so the
 // latest card the user actually held is the latest one with an end date.
-export const latestIssuedCard = (
-  db: Prisma.TransactionClient,
-  userId: number,
-) =>
+export const latestIssuedCard = (db: Db, userId: number) =>
   db.members.findFirst({
     where: { userId, end_date: { not: null } },
     orderBy: { member_id: 'desc' },
@@ -27,13 +25,17 @@ export const inEffectToday = (): Prisma.membersWhereInput => {
 };
 
 export const startNewCard = async (
-  tx: Prisma.TransactionClient,
+  tx: Db,
   userId: number,
   requestType: number,
   from: number,
 ) => {
   const rule = REQUEST_TYPES[requestType];
-  const oldCard = await latestCard(tx, userId);
+  const oldCard = await tx.members.findFirst({
+    where: { userId },
+    orderBy: { member_id: 'desc' },
+    omit: { qrcode_pass: false },
+  });
   if (!oldCard) {
     return;
   }
@@ -78,8 +80,8 @@ export const startNewCard = async (
 // passing step 7 again after a Revert keeps it. The number comes from
 // members_member_no_seq; see .claude/skills/member-number.
 export const memberNumberAtStep7 = async (
-  tx: Prisma.TransactionClient,
-  card: members,
+  tx: Db,
+  card: Pick<members, 'userId' | 'member_id' | 'member_no'>,
   requestType: number,
 ) => {
   if (!REQUEST_TYPES[requestType]?.newMemberNumber) {
@@ -104,7 +106,7 @@ export const memberNumberAtStep7 = async (
 // Approval date must fall after the Old card's end date, so the two never
 // overlap. See Approval date in CONTEXT.md.
 export const assertApprovalDate = async (
-  tx: Prisma.TransactionClient,
+  tx: Db,
   userId: number,
   requestType: number,
   approvalDate: Date,
@@ -136,10 +138,7 @@ export const cardVerifiesAt = ({
   (request_status !== 16 &&
     REQUEST_TYPES[request_type]?.oldCardStaysValid === true);
 
-export const issueCard = async (
-  tx: Prisma.TransactionClient,
-  userId: number,
-) => {
+export const issueCard = async (tx: Db, userId: number) => {
   const card = await latestCard(tx, userId);
   if (card) {
     await tx.members.update({

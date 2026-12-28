@@ -194,6 +194,12 @@ export class UserAuthService {
   async getUserFromRefreshToken(refreshToken: string, id: number) {
     const user = await this.prisma.users.findUnique({
       where: { id: id },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        hashedRefreshToken: true,
+      },
     });
     const isTokenMatch = await bcrypt.compare(
       refreshToken,

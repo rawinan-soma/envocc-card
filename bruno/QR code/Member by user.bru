@@ -5,9 +5,13 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/common/members/:userId
+  url: {{baseUrl}}/common/members/:userId?token=<token>
   body: none
   auth: none
+}
+
+params:query {
+  token: <token>
 }
 
 params:path {
@@ -15,5 +19,5 @@ params:path {
 }
 
 docs {
-  No login. Returns the card in effect today (start_date <= today <= end_date), or 404 `not found member`.
+  No login, but `token` is required: run "Validate QR code" first. Without the holder's own live token, answers 401 `qr code token invalid or expired`. Returns the card in effect today (start_date <= today <= end_date), or 404 `not found member`.
 }

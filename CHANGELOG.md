@@ -6,6 +6,28 @@ Changes to the EnvOcc Card API, newest first.
 
 ## Unreleased
 
+### 2026-12-28 · [#79](https://github.com/rawinan-soma/envocc-card/pull/79)
+
+ปิด #77
+
+**ภาษาไทย**
+
+เปลี่ยน
+
+- หน้าบัตรสาธารณะ (`GET common/members/:userId`) ต้องส่ง `token` ที่ได้จาก `POST common/qrcode/validate` หลังใส่รหัส QR ถูก ถ้าไม่มี token หรือใช้ไม่ได้ ระบบตอบ 401 ต้อง deploy พร้อม frontend **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- token ของ QR เป็นข้อความที่ยาวขึ้น ไม่ใช่ตัวเลข 8 หลัก และหมดอายุใน 5 นาที **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- ไม่มี response ใดส่ง field ที่ระบบใช้ภายในอีก รายการอยู่ใน `docs/api-changes.md` **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+- ข้อมูลแอดมินมี field ชุดเดียวกันทุกวิธีค้น
+
+**English**
+
+Changed
+
+- The public card page (`GET common/members/:userId`) needs the `token` that `POST common/qrcode/validate` answers after the correct QR password. Without a valid token it answers 401. Deploy it together with the frontend. **(Breaking)**
+- The QR token is a longer string, not 8 digits, and expires after 5 minutes. **(Breaking)**
+- No response has fields for the API's own use. `docs/api-changes.md` lists them. **(Breaking)**
+- An admin record has the same fields however it is looked up.
+
 ### 2026-12-28 · [#78](https://github.com/rawinan-soma/envocc-card/pull/78)
 
 ปิด #76

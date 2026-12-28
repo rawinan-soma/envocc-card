@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from 'prisma/prisma.service';
+import { Db, PrismaService } from 'prisma/prisma.service';
 import { canEditPersonalData } from 'src/request/request-statuses';
 import { isNewCardRequest } from 'src/request/request-types';
 import { latestStatusEntry, lockUser } from 'src/request/status-history';
@@ -16,7 +16,7 @@ import { UserUpdateInternalDto } from './dto/user-update.dto';
 export const editPersonalData = <T>(
   prisma: PrismaService,
   userId: number,
-  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  write: (tx: Db) => Promise<T>,
   orgId?: number | null,
 ) =>
   prisma.$transaction(async (tx) => {
@@ -44,7 +44,7 @@ export const editPersonalData = <T>(
 // Whether saving orgId would put the user in another organization. null
 // counts as a move: it would leave the user with none.
 export const movesOrganization = async (
-  tx: Prisma.TransactionClient,
+  tx: Db,
   userId: number,
   orgId: number | null,
 ) => {
@@ -56,7 +56,7 @@ export const movesOrganization = async (
 };
 
 export const toUserUpdate = async (
-  tx: Prisma.TransactionClient,
+  tx: Db,
   { orgId, ...rest }: UserUpdateInternalDto = {},
 ): Promise<Prisma.usersUncheckedUpdateInput> => {
   if (

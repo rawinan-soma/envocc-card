@@ -6,9 +6,9 @@ import {
   HttpException,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { OrgLevel, Prisma } from '@prisma/client';
+import { OrgLevel } from '@prisma/client';
 
-import { PrismaService } from 'prisma/prisma.service';
+import { Db, PrismaService } from 'prisma/prisma.service';
 import { StatusCreateDto } from './dto/status-create.dto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { RevertStatusDto } from './dto/revert-status.dto';
@@ -302,7 +302,7 @@ export class RequestService {
   // The admin's organization must be at one of the policy's levels and hold
   // the user, directly or below it.
   private async checkAdminScope(
-    tx: Prisma.TransactionClient,
+    tx: Db,
     adminId: number,
     userId: number,
     { levels, refusal }: AdminScopePolicy,
@@ -319,7 +319,7 @@ export class RequestService {
     await assertUserInOrg(tx, admin.organization.id, userId);
   }
 
-  // async transactionDeleteRequest(tx: Prisma.TransactionClient, id: number) {
+  // async transactionDeleteRequest(tx: Db, id: number) {
   //   const request = await tx.requests.findFirst({
   //     where: { user: id },
   //     orderBy: { date_update: 'desc' },

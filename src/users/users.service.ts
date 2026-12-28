@@ -392,7 +392,6 @@ export class UsersService {
             },
           },
           omit: {
-            password: true,
             positionId: true,
             position_lvId: true,
           },

@@ -120,6 +120,12 @@ export class AdminAuthService {
   async getAdminFromRefreshToken(refreshToken: string, id: number) {
     const admin = await this.prisma.admins.findUnique({
       where: { id: id },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        hashedRefreshToken: true,
+      },
     });
     const isTokenMatch = await bcrypt.compare(
       refreshToken,

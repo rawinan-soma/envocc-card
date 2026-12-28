@@ -1,11 +1,10 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from 'prisma/prisma.service';
+import { Db, PrismaService } from 'prisma/prisma.service';
 
 // An admin's scope is their own organization and every organization below it.
 // Walks the user's organization up through parentId until it reaches orgId.
 export const assertUserInOrg = async (
-  db: Prisma.TransactionClient | PrismaService,
+  db: Db | PrismaService,
   orgId: number,
   userId: number,
 ) => {
@@ -34,7 +33,7 @@ export const assertUserInOrg = async (
 };
 
 export const assertUserInAdminOrg = async (
-  db: Prisma.TransactionClient | PrismaService,
+  db: Db | PrismaService,
   adminId: number,
   userId: number,
 ) => {

@@ -38,7 +38,7 @@ describe('GET /public/organizations/:id', () => {
       controllers: [PublicOrgController],
       providers: [
         OrganizationService,
-        { provide: PrismaService, useValue: db.prisma },
+        { provide: PrismaService, useValue: db.appPrisma },
       ],
     }).compile();
     app = await startApp(moduleRef);

@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
@@ -10,12 +9,14 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { PrismaService } from 'prisma/prisma.service';
 import { JwtAccessStrategy } from 'src/admin-auth/jwt-access.strategy';
+import { AdminsController } from 'src/admins/admins.controller';
 import { AdminsService } from 'src/admins/admins.service';
 import { ExperiencesService } from 'src/experiences/experiences.service';
 import { FilesService } from 'src/files/files.service';
 import { AdminMemberController } from 'src/members/admin-member.controller';
 import { CommonMembersController } from 'src/members/common-members.controller';
 import { UserMemberController } from 'src/members/user-member.controller';
+import { CardTokenService } from 'src/members/card-token.service';
 import { MembersService } from 'src/members/members.service';
 import { AdminRequestController } from 'src/request/admin-request.controller';
 import { UserRequestController } from 'src/request/user-request.controller';
@@ -33,7 +34,7 @@ import { createTestDb, TestDb } from './test-db';
 import { OrgFixture, seedOrganizations } from './org-fixtures';
 import { clock } from 'src/common/clock';
 
-const ACCESS_SECRET = 'test-access-secret';
+export const ACCESS_SECRET = 'test-access-secret';
 
 // MINISTRY ─┬─ DEPARTMENT ── PROVINCE ── UNIT
 //           └─ OTHER_DEPARTMENT
@@ -130,6 +131,7 @@ export const createCardRequestWorld = async () => {
 
     const moduleRef = await Test.createTestingModule({
       controllers: [
+        AdminsController,
         AdminRequestController,
         UserRequestController,
         AdminUserController,
@@ -150,8 +152,9 @@ export const createCardRequestWorld = async () => {
         AdminsService,
         ExperiencesService,
         MembersService,
-        { provide: PrismaService, useValue: db.prisma },
-        { provide: getQueueToken('cleanup'), useValue: { add: jest.fn() } },
+        { provide: PrismaService, useValue: db.appPrisma },
+        CardTokenService,
+        JwtService,
         testConfig({ ACCESS_TOKEN_SECRET: ACCESS_SECRET }),
       ],
     }).compile();
@@ -292,6 +295,7 @@ export const createCardRequestWorld = async () => {
     data: {
       member_no?: number;
       qrcode: string;
+      qrcode_pass?: string;
       is_active?: boolean;
       start_date?: Date;
       end_date?: Date;

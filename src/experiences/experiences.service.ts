@@ -5,9 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
-import { PrismaService } from 'prisma/prisma.service';
+import { Db, PrismaService } from 'prisma/prisma.service';
 import { editPersonalData } from 'src/users/edit-personal-data';
 import { UpdateExpDto } from './update-exp.dto';
 import { ExpCreateDto } from 'src/user-auth/dto/exp-create.dto';
@@ -65,7 +64,7 @@ export class ExperiencesService {
 
   private async editOwnExperiences<T>(
     userId: number,
-    write: (tx: Prisma.TransactionClient) => Promise<T>,
+    write: (tx: Db) => Promise<T>,
   ) {
     try {
       return await editPersonalData(this.prisma, userId, write);

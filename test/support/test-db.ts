@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { PrismaService } from 'prisma/prisma.service';
 import { TEMPLATE_DB } from './db-global-setup';
 
 const serverUrl = () => {
@@ -18,7 +19,10 @@ const onServer = async (sql: string) => {
 };
 
 export type TestDb = {
+  // Reads every column, for a spec's own setup and checks.
   prisma: PrismaClient;
+  // The app's own client.
+  appPrisma: PrismaService;
   // Empties every table, leaving the schema in place.
   reset: () => Promise<void>;
   drop: () => Promise<void>;
@@ -30,6 +34,11 @@ export const createTestDb = async (): Promise<TestDb> => {
   await onServer(`CREATE DATABASE "${name}" TEMPLATE "${TEMPLATE_DB}"`);
   const prisma = new PrismaClient({ datasourceUrl: `${serverUrl()}/${name}` });
 
+  // PrismaService reads it each time it connects. Jest gives every spec file
+  // its own process.env.
+  process.env.DATABASE_URL = `${serverUrl()}/${name}`;
+  const appPrisma = new PrismaService();
+
   const tables = (
     await prisma.$queryRawUnsafe<{ tablename: string }[]>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
@@ -38,6 +47,7 @@ export const createTestDb = async (): Promise<TestDb> => {
 
   return {
     prisma,
+    appPrisma,
     reset: async () => {
       await prisma.$executeRawUnsafe(
         `TRUNCATE ${tables.join(', ')} RESTART IDENTITY CASCADE`,
@@ -45,6 +55,7 @@ export const createTestDb = async (): Promise<TestDb> => {
     },
     drop: async () => {
       await prisma.$disconnect();
+      await appPrisma.$disconnect();
       await onServer(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     },
   };

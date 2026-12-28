@@ -20,6 +20,8 @@ Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
   8. [Admin file routes are limited to the admin's organization](#8-admin-file-routes-are-limited-to-the-admins-organization)
   9. [The status update moves a user to 16 only from 15](#9-the-status-update-moves-a-user-to-16-only-from-15)
   10. [The user's own status update accepts only 12 → 13](#10-the-users-own-status-update-accepts-only-12--13)
+  11. [The public card page needs the QR token](#11-the-public-card-page-needs-the-qr-token)
+  12. [Fields removed from responses](#12-fields-removed-from-responses)
 - [New endpoints](#new-endpoints)
   - [`POST admins/users/:userId/requests/revert`](#post-adminsusersuseridrequestsrevert)
   - [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject)
@@ -252,6 +254,54 @@ The new Status History entry has `"approver": null`. Every other use is refused 
 | 403 | `user not validated` | The user is not approved. |
 
 `POST admins/users/requests/update` is unchanged.
+
+### 11. The public card page needs the QR token
+
+Issue #77. **The frontend must change with this release.** `GET common/members/:userId` now needs the `token` that `POST common/qrcode/validate` answers after the correct QR password. Send it as a query parameter:
+
+```http
+POST /envocc-card/api/v2/common/qrcode/validate
+Content-Type: application/json
+
+{ "qrcode": "<qrcode>", "password": "<qr password>" }
+```
+
+```json
+201 Created
+{ "token": "<token>", "user_id": 42 }
+```
+
+```http
+GET /envocc-card/api/v2/common/members/42?token=<token>
+```
+
+With a valid token, the response has the same fields as before, the national ID number included. The token works for 5 minutes and only for its own holder.
+
+| Status | `message` | When |
+|---|---|---|
+| 401 | `qr code token invalid or expired` | The token is missing, wrong, expired or another holder's. Ask for the QR password again. |
+| 404 | `not found member` | The token is valid, but the holder has no card in effect today. |
+
+Also changed on the QR routes:
+
+- The token is now a longer string, not 8 digits. Treat it as opaque. Entering the password again does not end an earlier token.
+- `POST common/qrcode/validate` answers 400 unless `qrcode` and `password` are both non-empty strings.
+- `GET common/qrcode` without `qrcode_number` answers 400 with `qrcode_number is required`.
+- `GET common/qrcode/verify` without `token` answers 400 with `qr code token not found`.
+
+### 12. Fields removed from responses
+
+Issue #77. These fields are for the API's own use, and no response has them now. Remove any use of them in the frontend.
+
+| Route | Removed fields |
+|---|---|
+| `GET admins/admins` (list, `id`, `username`, `email`), `GET admins/me` | `password`, `hashedRefreshToken` |
+| `GET admins/users/:userId/requests/form`, `GET users/me/requests/form` | `hashedRefreshToken` |
+| `PATCH users/me`, `DELETE admins/users/:id` | `password`, `hashedRefreshToken` |
+| `GET common/qrcode`, `PATCH admins/members/:userId/deactivate` | `qrcode_pass`, `qrcode_token` |
+| `PATCH users/me/members/qrcode` | `qrcode_token` |
+
+`GET admins/admins` and `GET admins/me` now return the same fields for an admin however you look them up: every one has `organization` and `position_lv`.
 
 ## New endpoints
 
@@ -721,7 +771,7 @@ Starting any request from **16** sets every card of the user not valid, whatever
 "Not valid" means:
 
 - `GET common/qrcode?qrcode_number=` answers `400` with `cannot generate qr code`.
-- `GET users/me/envcard/qrcode` and `GET common/members/:userId` answer `404` with `not found member`.
+- `GET users/me/envcard/qrcode` and `GET common/members/:userId` answer `404` with `not found member` ([with a valid token](#11-the-public-card-page-needs-the-qr-token)).
 
 When starting the request is refused, nothing changes and the Old card stays valid.
 

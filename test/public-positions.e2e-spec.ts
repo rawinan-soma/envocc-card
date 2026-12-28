@@ -48,7 +48,7 @@ describe('GET /public/positions', () => {
       controllers: [PublicPositionController],
       providers: [
         PositionsService,
-        { provide: PrismaService, useValue: db.prisma },
+        { provide: PrismaService, useValue: db.appPrisma },
       ],
     }).compile();
     app = await startApp(moduleRef, { validation: true });

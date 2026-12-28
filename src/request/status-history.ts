@@ -1,3 +1,4 @@
+import { Db } from 'prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { FIRST_CARD } from './request-types';
 
@@ -18,7 +19,7 @@ export interface NewStatusEntry {
 // two transactions on one user always queue in the same order. NO KEY so rows
 // that only reference the user (foreign keys) can still be inserted meanwhile.
 // Resolves to no rows when the user does not exist.
-export const lockUser = (tx: Prisma.TransactionClient, userId: number) =>
+export const lockUser = (tx: Db, userId: number) =>
   tx.$queryRaw<
     unknown[]
   >`SELECT 1 FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
@@ -30,20 +31,14 @@ const NEWEST_FIRST: Prisma.requestsOrderByWithRelationInput[] = [
 ];
 
 // The user's Request Status is whatever their most recent entry says.
-export const latestStatusEntry = (
-  db: Prisma.TransactionClient,
-  userId: number,
-) =>
+export const latestStatusEntry = (db: Db, userId: number) =>
   db.requests.findFirst({
     where: { userId },
     orderBy: NEWEST_FIRST,
   });
 
 // The entry before the user's most recent one, or null when there is none.
-export const previousStatusEntry = async (
-  db: Prisma.TransactionClient,
-  userId: number,
-) => {
+export const previousStatusEntry = async (db: Db, userId: number) => {
   const [, previous] = await db.requests.findMany({
     where: { userId },
     orderBy: NEWEST_FIRST,
@@ -56,7 +51,7 @@ export const previousStatusEntry = async (
 // It takes the user lock itself, so pass a transaction client or the lock ends
 // with that statement. A caller that already holds the lock pays nothing.
 export const addStatusEntry = async (
-  db: Prisma.TransactionClient,
+  db: Db,
   { userId, status, requestType, approver, description, from }: NewStatusEntry,
 ) => {
   await lockUser(db, userId);
