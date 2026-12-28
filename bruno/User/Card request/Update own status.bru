@@ -20,5 +20,5 @@ body:json {
 }
 
 docs {
-  User login (cookie Authentication_User): run "User auth / Login" first. The user must also be approved (is_validate), or this answers 403. The same rules as "Admin / Requests / Update status". Used after "Upload env card", 12 → 13. `description` is required; send "" for none.
+  User login (cookie Authentication_User): run "User auth / Login" first. The user must also be approved (is_validate), or this answers 403. Used after "Upload env card". It accepts only 12 → 13, and `user` must be the signed-in user's id. `description` is required; send "" for none.
 }

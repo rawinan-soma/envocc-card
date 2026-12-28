@@ -19,6 +19,7 @@ Changes to the EnvOcc Card API since `b5a3abd` (agent skills setup).
   7. [Request Statuses 2, 3 and 5 are retired](#7-request-statuses-2-3-and-5-are-retired)
   8. [Admin file routes are limited to the admin's organization](#8-admin-file-routes-are-limited-to-the-admins-organization)
   9. [The status update moves a user to 16 only from 15](#9-the-status-update-moves-a-user-to-16-only-from-15)
+  10. [The user's own status update accepts only 12 → 13](#10-the-users-own-status-update-accepts-only-12--13)
 - [New endpoints](#new-endpoints)
   - [`POST admins/users/:userId/requests/revert`](#post-adminsusersuseridrequestsrevert)
   - [`POST admins/users/:userId/requests/reject`](#post-adminsusersuseridrequestsreject)
@@ -228,6 +229,29 @@ Issue #65. `POST admins/users/requests/update` with a `next_status` of **16** is
   "statusCode": 400
 }
 ```
+
+### 10. The user's own status update accepts only 12 → 13
+
+Issue #76. `POST users/me/requests` moves the signed-in user's own card request from request status **12** to **13**, after they upload the employee card. It works for every approved user. The body is unchanged:
+
+```http
+POST /envocc-card/api/v2/users/me/requests
+Cookie: Authentication_User=<token>
+Content-Type: application/json
+
+{ "user": 42, "current_status": 12, "next_status": 13, "description": "" }
+```
+
+The new Status History entry has `"approver": null`. Every other use is refused and changes nothing:
+
+| Status | `message` | When |
+|---|---|---|
+| 400 | `user's status mismatched` | `current_status` is not the user's latest request status. |
+| 400 | `a user cannot move their request from <from> to <to>` | Any move other than 12 → 13. An admin makes the others, 14 → 13 included, with `POST admins/users/requests/update`. |
+| 403 | `users can update only their own request` | `user` is not the signed-in user's id. |
+| 403 | `user not validated` | The user is not approved. |
+
+`POST admins/users/requests/update` is unchanged.
 
 ## New endpoints
 

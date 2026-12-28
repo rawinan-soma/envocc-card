@@ -137,6 +137,7 @@ Every write goes through `addStatusEntry` (`src/request/status-history.ts`), whi
 | `MembersService.transactionCreateMember` | The status in `signature_method` (8 for an electronic signature, 10 or 11 for a manual one), only from 7. Creates the `members` row for a first card. |
 | `MembersService.transactionUpdateStartDate` | 9 from 8, or 12 from 11. Sets `start_date`, and `end_date = start_date + 5 years − 1 day`. |
 | `RequestService.updateStatus` | The `next_status` an admin sends. It refuses a stale `current_status`, a retired status, 16 from anything but 15, and a move back to 0, 1, 6, 7 or 15. Moving to 15 makes the card valid. |
+| `RequestService.updateOwnStatus` | 13, from 12, for the signed-in user only. The entry has no approver. |
 | `RequestService.revertStatus` | 0, 1, 6, 7 or 15. DEPARTMENT and MINISTRY admins only. |
 | `RequestService.rejectRequest` | 16, from 1, 4 or 6, for types 2–11. UNIT, DEPARTMENT and MINISTRY admins only. Every card of the user stops being valid. |
 
@@ -205,7 +206,7 @@ Common (**unguarded**): `GET common/qrcode?qrcode_number`, `POST common/qrcode/v
 
 ### `RequestModule`
 Admin: `POST admins/users/requests/update`, `POST admins/users/:userId/requests/revert`, `POST admins/users/:userId/requests/reject`.
-User (approved only): `GET users/me/requests/latest`, `POST users/me/requests`.
+User (approved only): `GET users/me/requests/latest`, `POST users/me/requests` (the user's own request, 12 → 13 only; the entry has no approver).
 
 ### `OrganizationsModule`
 Admin: `POST admins/organizations` (creates a `UNIT` under the caller's org, inheriting its seal/signature/province, and auto-creates a director position `ผู้อำนวยการ<name>`), `GET admins/organizations?ministry=` (required; `true` lists every organization, `false` lists the caller's own and its direct children), `PATCH admins/organizations/:orgId`.
@@ -282,7 +283,7 @@ The compose `api` service runs `prisma generate → nest build → prisma migrat
 - **Throttling is registered but never applied** — `ThrottlerModule.forRoot` is imported with no `APP_GUARD` provider, so no rate limiting is actually in effect.
 - **`ClassSerializerInterceptor` is global**, but no entity classes use `@Exclude`; password stripping is done manually via Prisma `omit`/`select` (and in a couple of places by assigning `password = ''` after comparison).
 - `AdminSealController.getSealByIdHandler` / `AdminSignatureController.getSignatureByIdHandler` take `@Query()` without a key, so they receive the whole query object where a number is expected and answer 500.
-- `console.log` calls remain alongside the Nest `Logger` in `user-request.controller.ts` and `members.service.ts`.
+- `console.log` calls remain alongside the Nest `Logger` in `members.service.ts`.
 - `admins.role` and `users.role` are plain strings defaulting to `'admin'`/`'user'`; combined with the disabled roles guard, they are informational only.
 - The specs in `test/` cover the card workflow, uploads, authentication and admin scoping. They build the database from `schema.prisma` with `prisma db push`, not from the migrations. `src/` holds only the scaffolded `AppController` spec.
 - ADR 0002 (telemetry) is not on `main`. It is on the `telemetry` branch with the rest of that work.

@@ -12,6 +12,9 @@ interface RequestStatusRule {
   // The status update reaches it only from this status. Any other move here
   // is a Reject request, with its own checks.
   updateOnlyFrom?: number;
+  // The one status the user may move their own request to from here with the
+  // status update.
+  userMovesTo?: number;
 }
 
 export const REQUEST_STATUSES: Readonly<Record<number, RequestStatusRule>> = {
@@ -37,7 +40,7 @@ export const REQUEST_STATUSES: Readonly<Record<number, RequestStatusRule>> = {
   9: {},
   10: {},
   11: {},
-  12: {},
+  12: { userMovesTo: 13 },
   13: {},
   14: {},
   15: { revertFrom: [16, 16] },
@@ -88,6 +91,11 @@ export const adminUpdateRefusal = (from: number, to: number) => {
   }
   return undefined;
 };
+
+export const userUpdateRefusal = (from: number, to: number) =>
+  REQUEST_STATUSES[from]?.userMovesTo === to
+    ? undefined
+    : `a user cannot move their request from ${from} to ${to}`;
 
 // Why a Revert out of `from` is refused, given the status before it, or
 // undefined when allowed. A status the update reaches from only one status

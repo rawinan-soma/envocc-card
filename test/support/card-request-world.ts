@@ -18,6 +18,7 @@ import { CommonMembersController } from 'src/members/common-members.controller';
 import { UserMemberController } from 'src/members/user-member.controller';
 import { MembersService } from 'src/members/members.service';
 import { AdminRequestController } from 'src/request/admin-request.controller';
+import { UserRequestController } from 'src/request/user-request.controller';
 import { RequestService } from 'src/request/request.service';
 import { REQUEST_TYPES } from 'src/request/request-types';
 import { JwtAccessStrategy as UserJwtAccessStrategy } from 'src/user-auth/jwt-access.strategy';
@@ -130,6 +131,7 @@ export const createCardRequestWorld = async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [
         AdminRequestController,
+        UserRequestController,
         AdminUserController,
         AdminMemberController,
         CommonMembersController,
