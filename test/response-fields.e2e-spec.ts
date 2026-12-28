@@ -1,6 +1,7 @@
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { CleanupProcessor } from 'src/queue/cleanup.processor';
 import {
+  ACCESS_SECRET,
   ADMIN,
   CardRequestWorld,
   createCardRequestWorld,
@@ -210,15 +211,47 @@ describe('Response fields', () => {
       expectRefused(await readCard(`?token=${await newToken('33334444')}`));
     });
 
-    it('the card page with an expired token is refused', async () => {
+    it('a token opens the card page for 5 minutes', async () => {
       const token = await newToken();
-      const card = await world.prisma.members.findFirstOrThrow();
-      await new CleanupProcessor(world.prisma as never).process({
-        name: 'delete-qr-token',
-        data: { id: card.member_id },
-      } as never);
+      const now = Date.now();
+      const minutes = (n: number) => now + n * 60_000;
 
+      const clockNow = jest.spyOn(Date, 'now');
+      clockNow.mockReturnValue(minutes(4));
+      expect((await readCard(`?token=${token}`)).status).toBe(200);
+
+      clockNow.mockReturnValue(minutes(6));
       expectRefused(await readCard(`?token=${token}`));
+    });
+
+    it("one visitor's token still works after another enters the password", async () => {
+      const first = await newToken();
+      await newToken();
+
+      expect((await readCard(`?token=${first}`)).status).toBe(200);
+    });
+
+    it("the holder's own session is not a card token", async () => {
+      const session = new JwtService().sign(
+        { id: holder, holderId: holder },
+        { secret: ACCESS_SECRET },
+      );
+
+      expectRefused(await readCard(`?token=${session}`));
+    });
+
+    it('a card token is not a session', async () => {
+      const token = await newToken();
+      for (const [cookie, path] of [
+        ['Authentication_User', '/users/me'],
+        ['Authentication_Admin', '/admins/me'],
+      ]) {
+        const res = await world
+          .anonymous()
+          .get(path)
+          .set('Cookie', `${cookie}=${token}`);
+        expect(res.status).toBe(401);
+      }
     });
 
     it('the QR check needs a QR code', async () => {

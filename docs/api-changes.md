@@ -284,7 +284,7 @@ With a valid token, the response has the same fields as before, the national ID 
 
 Also changed on the QR routes:
 
-- The token is now a 64-character string, not 8 digits. Treat it as opaque.
+- The token is now a longer string, not 8 digits. Treat it as opaque. Entering the password again does not end an earlier token.
 - `POST common/qrcode/validate` answers 400 unless `qrcode` and `password` are both non-empty strings.
 - `GET common/qrcode` without `qrcode_number` answers 400 with `qrcode_number is required`.
 - `GET common/qrcode/verify` without `token` answers 400 with `qr code token not found`.
@@ -298,7 +298,8 @@ Issue #77. These fields are for the API's own use, and no response has them now.
 | `GET admins/admins` (list, `id`, `username`, `email`), `GET admins/me` | `password`, `hashedRefreshToken` |
 | `GET admins/users/:userId/requests/form`, `GET users/me/requests/form` | `hashedRefreshToken` |
 | `PATCH users/me`, `DELETE admins/users/:id` | `password`, `hashedRefreshToken` |
-| `GET common/qrcode`, `PATCH admins/members/:userId/deactivate`, `PATCH users/me/members/qrcode` | `qrcode_pass`, `qrcode_token` |
+| `GET common/qrcode`, `PATCH admins/members/:userId/deactivate` | `qrcode_pass`, `qrcode_token` |
+| `PATCH users/me/members/qrcode` | `qrcode_token` |
 
 `GET admins/admins` and `GET admins/me` now return the same fields for an admin however you look them up: every one has `organization` and `position_lv`.
 
@@ -770,7 +771,7 @@ Starting any request from **16** sets every card of the user not valid, whatever
 "Not valid" means:
 
 - `GET common/qrcode?qrcode_number=` answers `400` with `cannot generate qr code`.
-- `GET users/me/envcard/qrcode` and `GET common/members/:userId` answer `404` with `not found member`.
+- `GET users/me/envcard/qrcode` and `GET common/members/:userId` answer `404` with `not found member` ([with a valid token](#11-the-public-card-page-needs-the-qr-token)).
 
 When starting the request is refused, nothing changes and the Old card stays valid.
 

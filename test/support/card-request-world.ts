@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
@@ -17,6 +16,7 @@ import { FilesService } from 'src/files/files.service';
 import { AdminMemberController } from 'src/members/admin-member.controller';
 import { CommonMembersController } from 'src/members/common-members.controller';
 import { UserMemberController } from 'src/members/user-member.controller';
+import { CardTokenService } from 'src/members/card-token.service';
 import { MembersService } from 'src/members/members.service';
 import { AdminRequestController } from 'src/request/admin-request.controller';
 import { UserRequestController } from 'src/request/user-request.controller';
@@ -34,7 +34,7 @@ import { createTestDb, TestDb } from './test-db';
 import { OrgFixture, seedOrganizations } from './org-fixtures';
 import { clock } from 'src/common/clock';
 
-const ACCESS_SECRET = 'test-access-secret';
+export const ACCESS_SECRET = 'test-access-secret';
 
 // MINISTRY ─┬─ DEPARTMENT ── PROVINCE ── UNIT
 //           └─ OTHER_DEPARTMENT
@@ -153,7 +153,8 @@ export const createCardRequestWorld = async () => {
         ExperiencesService,
         MembersService,
         { provide: PrismaService, useValue: db.appPrisma },
-        { provide: getQueueToken('cleanup'), useValue: { add: jest.fn() } },
+        CardTokenService,
+        JwtService,
         testConfig({ ACCESS_TOKEN_SECRET: ACCESS_SECRET }),
       ],
     }).compile();

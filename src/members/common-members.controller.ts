@@ -25,8 +25,8 @@ export class CommonMembersController {
   }
 
   @Get('qrcode/verify')
-  async verifyTokenHandler(@Query('token') token?: string) {
-    return await this.memberService.verifyToken(token);
+  verifyTokenHandler(@Query('token') token?: string) {
+    return this.memberService.verifyToken(token);
   }
 
   @Get('members/:userId')

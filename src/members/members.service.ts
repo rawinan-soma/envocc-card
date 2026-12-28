@@ -13,9 +13,7 @@ import { MemeberCreateDto } from './dto/create-member.dto';
 import { FilesService } from 'src/files/files.service';
 import { OrgLevel, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
-import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
+import { CardTokenService } from './card-token.service';
 import {
   addStatusEntry,
   latestStatusEntry,
@@ -96,7 +94,7 @@ export class MembersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly filesService: FilesService,
-    @InjectQueue('cleanup') private queue: Queue,
+    private readonly cardTokens: CardTokenService,
     // private readonly requestService: RequestService,
   ) {}
 
@@ -137,22 +135,10 @@ export class MembersService {
 
   // The public card page: only with the token its holder's QR password gave.
   async getMemberByToken(user_id: number, token?: string) {
-    const holder = await this.findTokenHolder(token);
-    if (holder?.userId !== user_id) {
+    if (this.cardTokens.holderOf(token) !== user_id) {
       throw new UnauthorizedException('qr code token invalid or expired');
     }
     return this.getMember(user_id);
-  }
-
-  // Prisma ignores an undefined filter, so a missing token must not reach it.
-  private async findTokenHolder(token?: string) {
-    if (!token) {
-      return null;
-    }
-    return this.prisma.members.findFirst({
-      where: { qrcode_token: token },
-      select: { userId: true },
-    });
   }
 
   getLatestCard(user_id: number) {
@@ -280,7 +266,7 @@ export class MembersService {
       const member = await this.prisma.members.findFirst({
         where: { qrcode: qrcode },
         orderBy: { member_id: 'desc' },
-        select: { member_id: true, userId: true, qrcode_pass: true },
+        select: { userId: true, qrcode_pass: true },
       });
 
       if (!member) {
@@ -288,20 +274,10 @@ export class MembersService {
       }
 
       if (await bcrypt.compare(inputPassword, member.qrcode_pass as string)) {
-        const initToken = randomBytes(32).toString('hex');
-
-        await this.prisma.members.update({
-          where: { member_id: member.member_id },
-          data: { qrcode_token: initToken },
-        });
-
-        await this.queue.add(
-          'delete-qr-token',
-          { id: member.member_id },
-          { delay: 5 * 60 * 1000 },
-        );
-
-        return { token: initToken, user_id: member.userId };
+        return {
+          token: this.cardTokens.issue(member.userId),
+          user_id: member.userId,
+        };
       }
 
       throw new UnauthorizedException('qrcode or password incorrect');
@@ -317,22 +293,12 @@ export class MembersService {
     }
   }
 
-  async verifyToken(token?: string) {
-    try {
-      const member = await this.findTokenHolder(token);
-
-      if (!member) {
-        throw new BadRequestException('qr code token not found');
-      }
-
-      return { token, user_id: member.userId };
-    } catch (err) {
-      if (err instanceof BadRequestException) {
-        throw err;
-      }
-
-      throw new InternalServerErrorException();
+  verifyToken(token?: string) {
+    const holderId = this.cardTokens.holderOf(token);
+    if (holderId === null) {
+      throw new BadRequestException('qr code token not found');
     }
+    return { token, user_id: holderId };
   }
 
   async transactionUpdateStartDate(

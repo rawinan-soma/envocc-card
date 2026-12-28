@@ -68,7 +68,7 @@ Naming convention: controllers are split by audience — `admin-*.controller.ts`
 - **`organizations`** — self-referencing hierarchy via `parentId`/`children`, tagged with `OrgLevel` enum: `MINISTRY → DEPARTMENT → REGION → PROVINCE → UNIT`. Each org points to exactly one `seals` row and one `signatures` row (these cascade down to children when an admin uploads a new one). Optional `province` FK.
 - **`admins`** — an officer bound to one `organizationId` and a `position_lvs`. `positionId` is free text (the position's name), not a link to `positions`. Their org's *level* is what the frontend uses to decide UI permissions (returned on login/refresh as `level`). Holds `hashedRefreshToken`.
 - **`users`** — the card applicant. Very wide table: Thai + English name parts with prefixes, `cid` (national ID, unique), birthday, blood group, two full addresses (registered + current: house/moo/alley/road/province/amphure/district/zip), contact numbers, `is_validate`, org + position + position level FKs. Composite `@@id([username, email, id])` with `id` also `@unique`.
-- **`members`** — one row per card. A request for a new card adds a row and keeps the Old card's row. `member_no` (from the sequence `members_member_no_seq`; a new card keeps the user's number, except for Request Type 11), `start_date`/`end_date` (5 years minus 1 day), `qrcode`, `qrcode_pass`, short-lived `qrcode_token`, `is_active`, `num_print`, and the `signatureId` snapshot used on the card.
+- **`members`** — one row per card. A request for a new card adds a row and keeps the Old card's row. `member_no` (from the sequence `members_member_no_seq`; a new card keeps the user's number, except for Request Type 11), `start_date`/`end_date` (5 years minus 1 day), `qrcode`, `qrcode_pass`, `qrcode_token` (no longer used), `is_active`, `num_print`, and the `signatureId` snapshot used on the card.
 - **`requests`** — append-only workflow log: one row per status transition (`userId`, `request_status`, `request_type`, `approver`, `description`, `date_update`). "Current status" = most recent row by `date_update`, then `id`. A Revert to 0 is the only thing that deletes rows.
 - **`request_statuses`** — the 17 workflow states, of which 14 are in use (see §4).
 - **`request_types`** — why the user asks for a card, 1–11 (see §4).
@@ -202,7 +202,7 @@ Admin: `GET admins/members/:userId` (the latest card, valid or not), `POST admin
 User: `PATCH users/me/members/qrcode` (set QR password), `GET users/me/envcard/qrcode` (the card in effect today).
 Common (**unguarded**): `GET common/qrcode?qrcode_number`, `POST common/qrcode/validate`, `GET common/qrcode/verify?token`, `GET common/members/:userId?token`.
 
-**QR verification flow:** the printed card carries an 8-digit `qrcode`; the holder sets a `qrcode_pass`. `validateQrCode` compares the password, mints a random `qrcode_token`, and enqueues a BullMQ `cleanup` job (`delete-qr-token`, 5-minute delay) that nulls the token. `verifyToken` exchanges the token for `user_id`, and `getMemberByToken` (the public card page) returns the card only with the token of that holder. `getMemberByQrcode` returns only a card in effect today (valid, and `start_date` ≤ today ≤ `end_date`), and only while the user's latest request status is **15**, or while a type 2 request that left the Old card valid is running.
+**QR verification flow:** the printed card carries an 8-digit `qrcode`; the holder sets a `qrcode_pass`. `validateQrCode` compares the password, and `CardTokenService` signs a token for that holder that expires after 5 minutes. Nothing is stored. `verifyToken` exchanges the token for `user_id`, and `getMemberByToken` (the public card page) returns the card only with the token of that holder. `getMemberByQrcode` returns only a card in effect today (valid, and `start_date` ≤ today ≤ `end_date`), and only while the user's latest request status is **15**, or while a type 2 request that left the Old card valid is running.
 
 ### `RequestModule`
 Admin: `POST admins/users/requests/update`, `POST admins/users/:userId/requests/revert`, `POST admins/users/:userId/requests/reject`.
@@ -225,7 +225,7 @@ User (approved only): `POST users/me/envcard` (.pdf), `POST users/me/photo` (.jp
 Admin: `POST admins/documents` (.pdf, with `doc_type` as a number and a unique `doc_name`), `DELETE admins/documents/:docId` (unlinks the file from disk too). Public: `GET public/documents?docId`.
 
 ### `QueueModule` / `MailModule`
-Two Bull queues: `cleanup` (QR-token expiry) and `email` (password-reset delivery). Circular dependency between the two modules resolved with `forwardRef`. Redis connection is configured **globally in `app.module.ts` as a literal `{ host: 'redis', port: 6379 }`**, ignoring the validated `REDIS_HOST`/`REDIS_PORT` env vars.
+One Bull queue: `email` (password-reset delivery). Circular dependency between `QueueModule` and `MailModule` resolved with `forwardRef`. Redis connection is configured **globally in `app.module.ts` as a literal `{ host: 'redis', port: 6379 }`**, ignoring the validated `REDIS_HOST`/`REDIS_PORT` env vars.
 
 ---
 
@@ -279,7 +279,6 @@ The compose `api` service runs `prisma generate → nest build → prisma migrat
 - **Duplicated helpers:** `getChildIds` (users + admins services) and `pickLevelForRequestForm` (users + members, where nothing calls it).
 - **`ExperiecesModule` (sic) is never imported** by `AppModule` or `UsersModule`; `ExperiencesService` is listed directly in `UsersModule`'s providers instead, which is why the experience endpoints still work.
 - **`ExperiencesService.getAllExperience` returns exceptions instead of throwing them**, so `GET users/me/experiences` answers 200 with an error-shaped body when the user has no experiences. The other experience routes throw.
-- **`CleanupService` is unused.** It injects a queue named `cleanUp`, which no module registers. `MembersService` adds the QR cleanup job itself.
 - **Throttling is registered but never applied** — `ThrottlerModule.forRoot` is imported with no `APP_GUARD` provider, so no rate limiting is actually in effect.
 - **`ClassSerializerInterceptor` is global**, but no entity classes use `@Exclude`; `PrismaService` leaves out the internal columns in `INTERNAL_COLUMNS` (passwords, refresh token hashes, QR password and token), so a query returns them only when it selects them by name.
 - `AdminSealController.getSealByIdHandler` / `AdminSignatureController.getSignatureByIdHandler` take `@Query()` without a key, so they receive the whole query object where a number is expected and answer 500.
