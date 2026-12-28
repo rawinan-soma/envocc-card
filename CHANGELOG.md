@@ -6,6 +6,32 @@ Changes to the EnvOcc Card API, newest first.
 
 ## Unreleased
 
+### 2026-12-28 · [#78](https://github.com/rawinan-soma/envocc-card/pull/78)
+
+ปิด #76
+
+**ภาษาไทย**
+
+แก้
+
+- ผู้ใช้ที่อนุมัติแล้วทุกคนเลื่อนคำขอของตัวเองจากสถานะ 12 ไป 13 ด้วย `POST users/me/requests` ได้ ก่อนหน้านี้ผู้ใช้บางคนได้ 400
+- ประวัติสถานะของการเลื่อนนี้ไม่มีผู้อนุมัติ เพราะผู้ใช้เป็นคนเลื่อนเอง
+
+เปลี่ยน
+
+- `POST users/me/requests` รับเฉพาะ 12 → 13 ของคำขอของผู้ใช้เอง กรณีอื่นระบบตอบ 400 หรือ 403 และไม่บันทึกอะไรเลย การเลื่อนสถานะโดยแอดมินทำงานเหมือนเดิม **(เปลี่ยนแบบไม่เข้ากันกับของเดิม)**
+
+**English**
+
+Fixed
+
+- Every approved user can move their own request from status 12 to 13 with `POST users/me/requests`. Before, some users got 400.
+- The Status History entry for this move has no approver, because the user makes it.
+
+Changed
+
+- `POST users/me/requests` accepts only 12 → 13 on the user's own request. Anything else answers 400 or 403 and saves nothing. The admin status update is unchanged. **(Breaking)**
+
 ### 2026-12-24 · [#74](https://github.com/rawinan-soma/envocc-card/pull/74)
 
 **ภาษาไทย**
