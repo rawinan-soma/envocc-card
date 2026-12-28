@@ -4,7 +4,7 @@ Admins see and manage users in their own organization and the organizations belo
 
 ## Sub-features
 
-- `users-list-org` lists only users in the admin's org tree, filtered by status group (`ongoing` 0–14, `activated` 15, `suspended` 16) and searched by Thai name or org name.
+- `users-list-org` lists only users in the admin's org tree, filtered by status group (`ongoing` 0–14, `activated` 15, `suspended` 16) and optionally by `request_type` (1–11), and searched by Thai name or org name.
 - `users-list-all` lets a Ministry admin list every user with `GET admins/users/all` (including `username`). A department admin gets 403 `admin not at ministry level`.
 - `users-request-form` reads a user's request form or experience form: `GET admins/users/:userId/requests/form|exp`. A user outside the admin's org returns a refusal.
 - `users-delete` deletes a user with `DELETE admins/users/:id`.

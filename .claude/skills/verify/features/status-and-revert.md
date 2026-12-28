@@ -30,6 +30,6 @@ Preconditions:
 
 ## Gotchas
 
-- `description` is declared `IsString` without `IsOptional` on the update route. Send `""` rather than leaving it out.
+- `description` is declared `IsString` without `IsOptional` on the update route. Send `""` rather than leaving it out, or it returns 400 `description must be a string`.
 - `revert-forbidden` needs a second admin. Register one in another org (for example org 2, MINISTRY, not MOPH) to prove the cross-org refusal.
-- ADR 0003 (in progress on this branch) says requests of types 2–11 cannot be Reverted to 0. Proving that needs a user with an issued card (status 15) who then starts a new request via `POST users/me/card?requestType=N`. That means walking the full chain 4 → 7 → 8 → 9/10 → 15 through the update route first.
+- Requests of types 2–11 cannot be Reverted to 0 (ADR 0003). To prove that, use the user from [new-card-request.md](./new-card-request.md), who holds an issued card.

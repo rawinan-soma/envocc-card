@@ -12,10 +12,10 @@ post {
 
 body:multipart-form {
   document: @file()
-  doc_type: คู่มือ
+  doc_type: 1
   doc_name: คู่มือการใช้งาน
 }
 
 docs {
-  Admin login (cookie Authentication_Admin): run "Admin auth / Login" first. A PDF of at most 10 MB in `document`.
+  Admin login (cookie Authentication_Admin): run "Admin auth / Login" first. A PDF of at most 10 MB in `document`. `doc_type` is a number; other text is stored as null. `doc_name` must be unique; a name already used answers 500.
 }

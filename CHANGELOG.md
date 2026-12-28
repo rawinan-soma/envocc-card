@@ -6,6 +6,36 @@ Changes to the EnvOcc Card API, newest first.
 
 ## Unreleased
 
+### 2026-12-24 · [#74](https://github.com/rawinan-soma/envocc-card/pull/74)
+
+**ภาษาไทย**
+
+แก้
+
+- สร้าง Docker image ได้อีกครั้ง โดยเปลี่ยนไปใช้ `oven/bun:1.3.0` เพราะติดตั้งแพ็กเกจบน image เดิม (`oven/bun:1.1.29`) ไม่ได้แล้ว
+- image ติดตั้ง dependency ตามเวอร์ชันใน `bun.lock` ก่อนหน้านี้ไม่ได้อ่านไฟล์นี้
+
+**English**
+
+Fixed
+
+- The Docker image builds again. It now uses `oven/bun:1.3.0`, because packages can no longer be installed on the old base image, `oven/bun:1.1.29`.
+- The image installs the dependency versions in `bun.lock`. Before, it did not read that file.
+
+### 2026-12-24 · [#73](https://github.com/rawinan-soma/envocc-card/pull/73)
+
+**ภาษาไทย**
+
+แก้
+
+- `POST admins/users/requests/update` และ `POST users/me/requests` ไม่ต้องส่ง `request_type` แล้ว ก่อนหน้านี้ถ้าไม่ส่ง ระบบตอบ 400 ทั้งที่ไม่ได้ใช้ค่านี้ ถ้ายังส่งมา ระบบจะไม่สนใจค่านี้และทำงานเหมือนเดิม
+
+**English**
+
+Fixed
+
+- `POST admins/users/requests/update` and `POST users/me/requests` no longer need `request_type`. Before, they answered 400 without it, although the value was never used. The API ignores it if a client still sends it.
+
 ### 2026-12-04 · [#71](https://github.com/rawinan-soma/envocc-card/pull/71)
 
 ปิด #60, #61, #62, #63, #64, #65

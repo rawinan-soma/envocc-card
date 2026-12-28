@@ -135,6 +135,7 @@ Until they're approved, these routes return **403**:
 | `POST` | `users/me/photo` |
 | `PUT` | `users/me/photo` |
 | `POST` | `users/me/envcard` |
+| `POST` | `users/me/files` |
 | `GET` | `users/me/files/:file` |
 | `PATCH` | `users/me/members/qrcode` |
 | `GET` | `users/me/envcard/qrcode` |
@@ -275,7 +276,7 @@ Content-Type: application/json
 **Response**: the new status entry.
 
 ```json
-200 OK
+201 Created
 {
   "id": 318,
   "userId": 42,
@@ -493,15 +494,15 @@ Cookie: Authentication_Admin=<token>
   {
     "id": 88,
     "userId": 42,
-    "filename": "envcard-42-1760410905112.pdf",
-    "url": "assets/envcard/envcard-42-1760410905112.pdf",
+    "filename": "envcard-1760410905112-402817365.pdf",
+    "url": "/app/assets/envcard-1760410905112-402817365.pdf",
     "create_date": "2026-10-14T02:41:45.112Z"
   },
   {
     "id": 61,
     "userId": 42,
-    "filename": "envcard-42-1748850000000.pdf",
-    "url": "assets/envcard/envcard-42-1748850000000.pdf",
+    "filename": "envcard-1748850000000-91530274.pdf",
+    "url": "/app/assets/envcard-1748850000000-91530274.pdf",
     "create_date": "2026-06-02T08:20:00.000Z"
   }
 ]
@@ -630,6 +631,8 @@ The stored `gov_card_files` and `exp_files` rows have no admin, so `GET users/me
 ### Status updates no longer take `request_type`
 
 `POST admins/users/requests/update` and `POST users/me/requests` no longer need `request_type` in the body. It was required but never used: the new Status History entry takes the Request Type of the user's latest entry. A client that still sends it gets the same result, because the API ignores the field.
+
+`description` is still required on both routes, as a string. Send `""` when there is nothing to say. Without it, they answer `400` with `description must be a string`.
 
 ### Starting a request for a new card (`POST users/me/card`)
 

@@ -15,5 +15,5 @@ params:query {
 }
 
 docs {
-  Admin login (cookie Authentication_Admin): run "Admin auth / Login" first. `ministry=true`: the organizations under the admin's own; `false`: all.
+  Admin login (cookie Authentication_Admin): run "Admin auth / Login" first. `ministry` is required (400 without it). `true`: every organization. `false`: the admin's own organization and those directly under it.
 }

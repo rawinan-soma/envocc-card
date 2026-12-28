@@ -1,98 +1,99 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# EnvOcc Card API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend REST API for the EnvOcc Card system, where health workers apply for the occupational and environmental health credential card, and the admins of their organization review, approve, print and verify it. The frontend is a separate project.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+The API is a [NestJS 11](https://nestjs.com) application that runs on [Bun](https://bun.sh). It stores data in PostgreSQL 17 through Prisma 6, and runs background jobs on Redis with BullMQ.
 
-## Description
+## Documentation
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Document | What it covers |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | The domain terms: Request Status, Request Type, Revert, Reject request, Member Number and the others. Start here. |
+| [project.md](project.md) | How the code is organized: modules, endpoints, workflow, authentication, operations and known limits. |
+| [docs/api-changes.md](docs/api-changes.md) | API changes for the frontend, with example requests and every error. |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each merged pull request, in Thai and English. |
+| [docs/adr/](docs/adr/) | Decisions about the card workflow, and why they were made. |
+| [docs/envocc-card.html](docs/envocc-card.html) | Architecture diagram. Open it in a browser. Its source is `docs/envocc-card.architecture.json`. |
+| [bruno/](bruno/) | A [Bruno](https://www.usebruno.com) collection with a request for every route. |
 
-## Project setup
+A running API also serves Swagger at `/apidoc`, outside the global prefix.
 
-```bash
-$ bun install
-```
+## Requirements
 
-## Compile and run the project
+- Bun 1.3.0, the version that `mise.toml` pins
+- Docker with Compose, for PostgreSQL, Redis and the e2e tests
 
-```bash
-# development
-$ bun run start
+## Configuration
 
-# watch mode
-$ bun run start:dev
+`docker-compose.yaml` reads `docker.env`. An API that runs outside Docker reads `.env`. Git ignores both files. Never commit them.
 
-# production mode
-$ bun run start:prod
-```
+| Variable | Required | Use |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string. Prisma reads it. |
+| `SERVER_URL` | yes | URL of this API. |
+| `ENDPOINT_PREFIX` | yes | Global route prefix, `envocc-card/api/v2`. |
+| `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET` | yes | JWT signing secrets. |
+| `ACCESS_TOKEN_EXP`, `REFRESH_TOKEN_EXP` | yes | Token lifetimes, in seconds. |
+| `REDIS_HOST`, `REDIS_PORT` | yes | Checked at startup but not used. The code always connects to `redis:6379`. |
+| `SERVER_PORT` | no | Listening port. The default is 3000. |
+| `SMTP_USER`, `SMTP_PASS` | for email | Gmail account that sends password reset emails. |
+| `MAIL_FROM` | no | Sender address. The default is `SMTP_USER`. |
+| `FRONTEND_URL` | for email | Base URL of the link in the reset email. The default is `http://localhost:3000`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | with Compose | Used by the PostgreSQL container. |
 
-## Run tests
+The API does not start when a variable that the Joi schema in `src/app.module.ts` requires is missing. The schema does not check `DATABASE_URL` or the email variables.
 
-```bash
-# unit tests
-$ bun run test
-
-# e2e tests
-$ bun run test:e2e
-
-# test coverage
-$ bun run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Run it with Docker Compose
 
 ```bash
-$ bun install -g @nestjs/mau
-$ mau deploy
+docker network create shared-web-network   # once
+docker build -t rawinan/envocc-card-api:stagging .
+docker compose up -d
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+The `api` service has no `build` section, so Compose runs whichever image has the tag `rawinan/envocc-card-api:${API_TAG:-stagging}`. Without the `docker build` step, it uses the image from Docker Hub instead of your working tree.
 
-## Resources
+At each start, the container generates the Prisma client, builds the app, applies the migrations and runs the seed. The API then answers at `http://localhost:3333/envocc-card/api/v2/`.
 
-Check out a few resources that may come in handy when working with NestJS:
+## Run it on your machine
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+1. Start the database and Redis with `docker compose up -d database-docker redis`. PostgreSQL listens on port 5440.
+2. Make the host name `redis` resolve to `127.0.0.1`, for example in `/etc/hosts`. The code does not read `REDIS_HOST`.
+3. Create `.env`, with `DATABASE_URL` pointing to `localhost:5440`.
+4. Install, prepare the database and start the API:
 
-## Support
+   ```bash
+   bun install
+   mkdir -p assets              # uploads go here
+   bunx prisma generate
+   bunx prisma migrate deploy
+   bun run seed
+   bun run start:dev
+   ```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+The API then answers at `http://localhost:3000/envocc-card/api/v2/`.
 
-## Stay in touch
+## Test and lint
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```bash
+bun run test        # unit specs in src/
+bun run test:e2e    # specs in test/, against a real PostgreSQL
+bun run lint        # eslint, and it fixes what it can
+bun run format      # prettier
+```
 
-## License
+`test:e2e` starts a temporary PostgreSQL container and removes it afterwards. To use a server that is already running, set `TEST_DATABASE_URL` to its URL without a database name.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+To try a change in the running app, use the scripts in [.claude/skills/verify](.claude/skills/verify/SKILL.md). They start a separate stack with its own data.
+
+## Deploy to staging
+
+Run the staging Makefile from the repository root:
+
+```bash
+make -C deploy/staging env HOST=<ssh host> FILE=docker.env     # once
+make -C deploy/staging deploy HOST=<ssh host>
+make -C deploy/staging rollback HOST=<ssh host> TAG=<sha>
+```
+
+`deploy` builds and pushes the tip of `main`, never the working tree. For the other targets, run `make -C deploy/staging help`. On staging, `docker.env` also needs `TUNNEL_TOKEN`, `PGADMIN_EMAIL` and `PGADMIN_PASSWORD`. `PUBLIC_URL` is optional, and `make check` uses it to test the Cloudflare tunnel.

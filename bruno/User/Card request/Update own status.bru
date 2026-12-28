@@ -13,12 +13,12 @@ post {
 body:json {
   {
     "user": 1,
-    "current_status": 2,
-    "next_status": 1,
-    "description": "แก้ไขรูปถ่ายแล้ว"
+    "current_status": 12,
+    "next_status": 13,
+    "description": "อัปโหลดบัตรพนักงานแล้ว"
   }
 }
 
 docs {
-  User login (cookie Authentication_User): run "User auth / Login" first. The user must also be approved (is_validate), or this answers 403.
+  User login (cookie Authentication_User): run "User auth / Login" first. The user must also be approved (is_validate), or this answers 403. The same rules as "Admin / Requests / Update status". Used after "Upload env card", 12 → 13. `description` is required; send "" for none.
 }

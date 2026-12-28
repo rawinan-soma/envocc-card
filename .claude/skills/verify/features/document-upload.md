@@ -1,6 +1,6 @@
 # Document upload
 
-At Request Status 1 (or 6, when correcting), the user sends their documents in one request: the government card (required unless already stored), a photo (required when none is stored) and optionally an experience form. On success the request moves to Request Status 4, and the files are stored on disk and in the file tables. An admin may send the same upload for a user at any Request Status. For a lost card (Request Type 3) a police report is also required.
+At Request Status 1 (or 6, when correcting), the user sends their documents in one request: the government card (required unless already stored), optionally an experience form, and a photo (required only for a request for a new card, Request Types 2–11, when none is stored). On success the request moves to Request Status 4, and the files are stored on disk and in the file tables. An admin may send the same upload for a user at any Request Status. For a lost card (Request Type 3) a police report is also required.
 
 ## Sub-features
 
@@ -14,9 +14,9 @@ At Request Status 1 (or 6, when correcting), the user sends their documents in o
 
 ## How to get to it (user POV)
 
-- The user sends `POST users/me/files` as multipart, with fields `govCard` (.pdf), `experienceForm` (.pdf) and `photo` (.jpg/.png).
-- An admin sends `POST admins/users/:userId/files` with the same fields.
-- The user reads a stored file with `GET users/me/files/<govcard|photo|expfile>`.
+- The user sends `POST users/me/files` as multipart, with fields `govCard` (.pdf), `experienceForm` (.pdf), `photo` (.jpg/.png) and `policeReport` (.pdf).
+- An admin sends `POST admins/users/:userId/files` with `govCard`, `requestFile`, `experienceForm` and `policeReport` (all .pdf). An admin cannot send a photo.
+- The user reads a stored file with `GET users/me/files/<govcard|photo|expfile|policeReport|envcard|reqFile>`.
 
 ## Driving it with api.sh
 
@@ -37,7 +37,7 @@ Preconditions:
 ## Gotchas
 
 - Before the fix on 2026-11-19, users could upload only at statuses `[1, 3]`, so the correction upload at 6 returned 403. If `upload-correction` fails with `request status 1, 3`, the image is older than that fix. Rebuild it.
-- Field names are camelCase (`govCard`, `experienceForm`), but the read-back route uses `govcard`, `expfile` and `photo`.
+- Field names are camelCase (`govCard`, `experienceForm`), but the read-back route uses `govcard`, `expfile`, `photo` and `policeReport`.
 - A refused upload deletes the files it had just written. Check `assets.sh` to prove that, and don't rely on the status code alone.
 - The upload response body is empty on success. Prove the move with the status read.
 - To reach status 6 for a correction upload, use a Revert ([status-and-revert.md](./status-and-revert.md)). Don't insert a history row.
