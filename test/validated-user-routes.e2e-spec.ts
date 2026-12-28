@@ -165,7 +165,7 @@ describe('@ValidatedUser() routes', () => {
           provide: RequestService,
           useValue: {
             getCurrentStatus: stubReturningOk(),
-            updateStatus: stubReturningOk(),
+            updateOwnStatus: stubReturningOk(),
           },
         },
       ],

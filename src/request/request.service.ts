@@ -23,6 +23,7 @@ import {
 } from './status-history';
 import {
   adminUpdateRefusal,
+  userUpdateRefusal,
   isRevert,
   CARD_CANCELLED,
   rejectRefusal,
@@ -84,7 +85,22 @@ export class RequestService {
     }
   }
 
-  async updateStatus(updated: StatusCreateDto, approver: number) {
+  updateStatus(updated: StatusCreateDto, adminId: number) {
+    return this.moveStatus(updated, adminUpdateRefusal, adminId);
+  }
+
+  updateOwnStatus(updated: StatusCreateDto, userId: number) {
+    if (updated.user !== userId) {
+      throw new ForbiddenException('users can update only their own request');
+    }
+    return this.moveStatus(updated, userUpdateRefusal);
+  }
+
+  private async moveStatus(
+    updated: StatusCreateDto,
+    refusalOf: (from: number, to: number) => string | undefined,
+    approver?: number,
+  ) {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await lockUser(tx, updated.user);
@@ -93,10 +109,7 @@ export class RequestService {
           throw new BadRequestException(`user's status mismatched`);
         }
 
-        const refusal = adminUpdateRefusal(
-          current.request_status,
-          updated.next_status,
-        );
+        const refusal = refusalOf(current.request_status, updated.next_status);
         if (refusal) {
           throw new BadRequestException(refusal);
         }
@@ -108,7 +121,7 @@ export class RequestService {
         const { entry } = await addStatusEntry(tx, {
           userId: updated.user,
           status: updated.next_status,
-          approver: approver,
+          approver,
           description: updated.description,
         });
         return entry;

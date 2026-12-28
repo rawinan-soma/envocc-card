@@ -19,8 +19,6 @@ export class UserRequestController {
     @Req() request: RequestwithUserData,
     @Body() updated: StatusCreateDto,
   ) {
-    const approver = request.user.id;
-    console.log(approver);
-    return this.requestService.updateStatus(updated, approver);
+    return this.requestService.updateOwnStatus(updated, request.user.id);
   }
 }
