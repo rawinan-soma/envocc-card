@@ -9,7 +9,7 @@
       "url": "https://github.com/rawinan-soma/envocc-card",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "5ae209e597cc0e68cac06f8424c8c1d3c145d5ae"
+      "revision": "4bd8126374e9bb811b0491e4a516cf9ec012614f"
     },
     "views": [
       {
@@ -29,11 +29,9 @@
         "focus": [
           "verifier",
           "api",
-          "redis",
-          "worker",
           "db"
         ],
-        "note": "Unguarded common/qrcode routes mint a short-lived token; a delayed cleanup job nulls it after 5 minutes."
+        "note": "No login: the correct QR password gives a signed token, and the card page returns the card only with that token, for 5 minutes."
       },
       {
         "id": "password-reset",
@@ -168,7 +166,7 @@
       "id": "redis",
       "type": "messagebus",
       "label": "BullMQ / Redis",
-      "sublabel": "email + cleanup",
+      "sublabel": "email queue",
       "pos": [
         460,
         400
@@ -186,7 +184,7 @@
     {
       "id": "worker",
       "type": "backend",
-      "label": "Queue processors",
+      "label": "Queue processor",
       "sublabel": "in-process",
       "pos": [
         700,
@@ -199,9 +197,6 @@
       "sources": [
         {
           "path": "src/queue/email.processor.ts"
-        },
-        {
-          "path": "src/queue/cleanup.processor.ts"
         }
       ]
     },
@@ -264,7 +259,7 @@
       "id": "verifier-to-api",
       "from": "verifier",
       "to": "api",
-      "label": "common/qrcode",
+      "label": "QR password, token",
       "variant": "dashed"
     },
     {
@@ -293,12 +288,6 @@
       "from": "worker",
       "to": "gmail",
       "label": "reset email"
-    },
-    {
-      "id": "worker-to-db",
-      "from": "worker",
-      "to": "db",
-      "label": "expire QR token"
     }
   ],
   "cards": [

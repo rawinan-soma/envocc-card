@@ -6,6 +6,7 @@ Admins move a card request forward through its Request Statuses (see the table i
 
 - `step-forward` moves a request forward with `POST admins/users/requests/update`, using `current_status` matched against the latest entry.
 - `step-mismatch` refuses a stale `current_status` with 400 `user's status mismatched`.
+- `step-own` lets a user move their own request from 12 to 13, with no approver, and refuses anything else.
 - `step-back-is-revert` refuses moving back to a Revert target through update with 400, naming the revert route.
 - `revert-1-or-6` Reverts to 1 or 6 and deletes the chosen files (`delete_files`: `photo`, `govcard`, `expfile`).
 - `revert-0` resets a first-card request completely: history and uploads are deleted and the user is unapproved.
@@ -14,6 +15,7 @@ Admins move a card request forward through its Request Statuses (see the table i
 ## How to get to it (user POV)
 
 - An admin moves the request forward with `POST admins/users/requests/update` and body `{"user":<uid>,"current_status":N,"next_status":M,"description":""}`.
+- A user who has uploaded their employee card sends `POST users/me/requests` with `{"user":<uid>,"current_status":12,"next_status":13,"description":""}`.
 - An admin Reverts with `POST admins/users/<uid>/requests/revert` and body `{"current_status":N,"target_status":M,"delete_files":[...],"description":"..."}`.
 
 ## Driving it with api.sh
@@ -27,6 +29,7 @@ Preconditions:
 - **Back through update refused.** Run the update with `"current_status":7,"next_status":6`. HTTP 400 telling you to use `POST admins/users/:userId/requests/revert`.
 - **Revert to 6 and delete the photo.** Run `$S/api.sh admin POST admins/users/<uid>/requests/revert -H 'Content-Type: application/json' -d '{"current_status":7,"target_status":6,"delete_files":["photo"],"description":"photo blurry"}'`. HTTP 201. The user's latest status is then `6`, `db.sh 'select count(*) from photos where "userId"=<uid>'` gives `0`, the govcard row remains, and `assets.sh` no longer lists the photo file.
 - **Revert to 0.** Run the revert with `"current_status":6,"target_status":0`. HTTP 201. Then `db.sh 'select count(*) from requests where "userId"=<uid>'` shows only the fresh entry, `is_validate` is `f`, and `assets.sh` lists no files for this user.
+- **User's own 12 → 13.** Bring a user to 12 with admin updates. As `user`, run `$S/api.sh user POST users/me/requests -H 'Content-Type: application/json' -d '{"user":<uid>,"current_status":12,"next_status":13,"description":""}'`. HTTP 201 with `"approver":null`. Before it, the same call with `"next_status":15` returns HTTP 400 `a user cannot move their request from 12 to 15`, and with another user's id in `user` HTTP 403 `users can update only their own request`.
 
 ## Gotchas
 
