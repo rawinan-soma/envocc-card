@@ -10,14 +10,14 @@
 
 ทีมทำส่วนแรกเสร็จและ merge แล้ว คือชุดเครื่องมือเก็บข้อมูลจาก [#23](https://github.com/rawinan-soma/envocc-card/issues/23) และ trace ของ HTTP จาก [#24](https://github.com/rawinan-soma/envocc-card/issues/24) ต่อมา commit `38474cb` ถอดโค้ดทั้งสองส่วนออกจาก `main` ชั่วคราว เพราะระบบยังไม่พร้อม deploy
 
-ข้อความใน commit นั้นและใน `project.md` บอกว่างานอยู่ใน branch `telemetry` แต่ GitHub ไม่มี branch นี้ในวันที่เขียนเอกสาร โค้ดที่ถูกถอดยังอยู่ในประวัติของ `main` ผู้รับช่วงนำกลับมาได้ด้วยคำสั่งนี้
+โค้ดทั้งสองส่วนยังอยู่ครบในประวัติของ `main` ข้อความใน commit นั้นอ้างถึง branch `telemetry` ซึ่งทีมลบไปแล้วเมื่อวันที่ 28 ธันวาคม 2026 เพราะทุก commit ใน branch นั้นอยู่ใน `main` แล้ว ผู้รับช่วงนำโค้ดกลับมาได้ด้วยคำสั่งนี้
 
 ```bash
 git switch -c telemetry origin/main
 git revert 38474cb
 ```
 
-การทดลองที่ commit `c985f5e` พบ conflict เพียงไฟล์เดียว คือ `test/support/card-request-world.ts` คำสั่งนี้คืน ADR 0002 กลับมาด้วย ซึ่งเป็นเอกสารที่กำหนดว่า telemetry เก็บข้อมูลอะไรได้บ้าง ถ้า branch `telemetry` ในเครื่องของผู้ดูแลเดิมมีงานที่ใหม่กว่านี้ ผู้ดูแลเดิมต้อง push ขึ้นมาก่อนส่งมอบ
+การทดลองที่ commit `c985f5e` พบ conflict เพียงไฟล์เดียว คือ `test/support/card-request-world.ts` คำสั่งนี้คืน ADR 0002 กลับมาด้วย ซึ่งเป็นเอกสารที่กำหนดว่า telemetry เก็บข้อมูลอะไรได้บ้าง
 
 ### ลำดับของงาน
 
