@@ -285,4 +285,4 @@ The compose `api` service runs `prisma generate → nest build → prisma migrat
 - `console.log` calls remain alongside the Nest `Logger` in `members.service.ts`.
 - `admins.role` and `users.role` are plain strings defaulting to `'admin'`/`'user'`; combined with the disabled roles guard, they are informational only.
 - The specs in `test/` cover the card workflow, uploads, authentication and admin scoping. They build the database from `schema.prisma` with `prisma db push`, not from the migrations. `src/` holds only the scaffolded `AppController` spec.
-- ADR 0002 (telemetry) is not on `main`. It is on the `telemetry` branch with the rest of that work.
+- ADR 0002 (telemetry) and the first telemetry code are not in the current tree. Commit `38474cb` removed them, and reverting it brings them back. See `docs/handover/open-work.md`.

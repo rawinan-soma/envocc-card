@@ -12,6 +12,7 @@ The API is a [NestJS 11](https://nestjs.com) application that runs on [Bun](http
 | [project.md](project.md) | How the code is organized: modules, endpoints, workflow, authentication, operations and known limits. |
 | [docs/api-changes.md](docs/api-changes.md) | API changes for the frontend, with example requests and every error. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each merged pull request, in Thai and English. |
+| [docs/handover/](docs/handover/README.md) | Handover guide for the next maintainer, in Thai: the workflow, operations, access and open work. |
 | [docs/adr/](docs/adr/) | Decisions about the card workflow, and why they were made. |
 | [docs/envocc-card.html](docs/envocc-card.html) | Architecture diagram. Open it in a browser. Its source is `docs/envocc-card.architecture.json`. |
 | [bruno/](bruno/) | A [Bruno](https://www.usebruno.com) collection with a request for every route. |
